@@ -1,1 +1,0 @@
-export type UserRole="PET_OWNER"|"VETERINARIAN"|"SHELTER_STAFF"|"PET_SHOP_OWNER"|"SERVICE_PROVIDER"|"ADMIN"; export type Pet={id:string;name:string;species:"Dog"|"Cat"|"Other";age:string;imageUrl?:string}; export type Appointment={id:string;petName:string;providerName:string;date:string;status:"PENDING"|"CONFIRMED"|"COMPLETED"|"CANCELLED"};
