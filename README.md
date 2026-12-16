@@ -1,6 +1,6 @@
-# PetCare Hub — PetCare Hub Frontend
+# PetCare Hub — Frontend Demo
 
-A frontend-only React application for the PetCare Hub university project. The colorful PetCare Hub design is preserved, with a responsive fixed sidebar and role-based demo workspaces.
+A frontend-only React application for the PetCare Hub university project. It includes a responsive collapsible sidebar, Egyptian demo accounts, Arabic/Egyptian sample content, and role-based demo workspaces.
 
 ## Tech stack
 - React 18 + Vite
@@ -13,21 +13,26 @@ A frontend-only React application for the PetCare Hub university project. The co
 From the repository root:
 
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
 
 ## Demo accounts
-All demo accounts use the password `PetCare Hub123`. Choose the matching account type on the Login page.
+Choose the matching role on the Login page. All demo accounts use this password:
 
-| Role | Demo email |
-|---|---|
-| Pet Owner | owner@PetCare Hub.demo |
-| Veterinarian | vet@PetCare Hub.demo |
-| Shelter Staff | shelter@PetCare Hub.demo |
-| Pet Shop Owner | shop@PetCare Hub.demo |
-| Service Provider | provider@PetCare Hub.demo |
-| Administrator | admin@PetCare Hub.demo |
+**Password: `PetCare123`**
+
+| Role | Demo name | Demo email |
+|---|---|---|
+| Pet Owner | أحمد محمد | owner@petcarehub.demo |
+| Veterinarian | د. مريم أحمد | vet@petcarehub.demo |
+| Shelter Staff | سارة محمود | shelter@petcarehub.demo |
+| Pet Shop Owner | عمر حسن | shop@petcarehub.demo |
+| Service Provider | نور علي | provider@petcarehub.demo |
+| Administrator | يوسف خالد | admin@petcarehub.demo |
+
+The Login page's demo account cards auto-fill the email, password, and role.
 
 ## Frontend routes
 | Page | Route | Access |
@@ -36,9 +41,11 @@ All demo accounts use the password `PetCare Hub123`. Choose the matching account
 | Login | /auth/login | Public |
 | Member Portals | /portals | Public |
 | Registration | /auth/register | Public |
-| Adoption | /adoption | Public browse; Pet Owner login required to apply |
-| Services | /services | Public browse; Pet Owner login required to book |
-| Marketplace | /marketplace | Public browse; Pet Owner login required to buy |
+| Adoption | /adoption | Browse public; Pet Owner login required to apply |
+| Adoption checkout | /adoption/checkout | Pet Owner |
+| Services | /services | Browse public; Pet Owner login required to book |
+| Marketplace | /marketplace | Browse public; Pet Owner login required to buy |
+| Shop checkout | /marketplace/checkout | Pet Owner |
 | Pet Owner Dashboard | /owner/dashboard | Pet Owner |
 | Pet Healthcare | /owner/healthcare | Pet Owner |
 | Veterinarian Dashboard | /veterinarian/dashboard | Veterinarian |
@@ -47,34 +54,24 @@ All demo accounts use the password `PetCare Hub123`. Choose the matching account
 | Service Provider Dashboard | /provider/dashboard | Service Provider |
 | Admin Dashboard | /admin/dashboard | Administrator |
 
-## Authentication and demo behavior
-- The app has a frontend-only demo authentication context.
-- A successful demo login stores the current demo user in browser localStorage so refreshes keep the demo session.
-- Each dashboard route is guarded by its matching role. Guests are redirected to Login; users with a different role are redirected to their own workspace.
-- Logout clears the demo session.
-- Registration stores a demo account in browser localStorage so it can be used again after logout; it does not create a real server account.
-- Demo cart, booking and adoption actions are visual/local previews only.
+## Demo behavior and limitations
+- Authentication and registration are frontend-only. Demo sessions and accounts are stored in browser localStorage.
+- Dashboard routes are guarded by role. Guests are redirected to login, and users with a different role are redirected to their own workspace.
+- Adoption, checkout, cart, service booking, and sample order history are local demonstrations only.
+- Prices are displayed in Egyptian pounds (EGP).
+- No backend, API, database, real payment gateway, or real delivery integration is connected. Do not use real payment or personal data.
 
 ## Folder structure
 ```text
 frontend/
 ├── public/
 ├── src/
-│   ├── assets/
-│   ├── components/
-│   │   ├── layout/       # Navbar, Sidebar, SiteShell, DashboardLayout, ProtectedRoute
-│   │   └── ui/           # Reusable UI components
-│   ├── context/          # Frontend demo authentication context
-│   ├── data/             # Reserved for static demo content
-│   ├── features/         # Reserved feature modules
-│   ├── hooks/            # Reserved reusable hooks
-│   ├── pages/            # Route-level pages and role dashboards
-│   ├── styles/           # Global theme and responsive styles
-│   └── types/            # Reserved for future team contracts
+│   ├── components/layout/  # Navbar, Sidebar, SiteShell, DashboardLayout, ProtectedRoute
+│   ├── components/ui/      # Reusable UI components
+│   ├── context/            # Frontend demo authentication
+│   ├── pages/              # Route-level pages and dashboards
+│   └── styles/              # Global theme and responsive styles
 ├── index.html
 ├── package.json
 └── vite.config.js
 ```
-
-## Backend integration boundary
-This branch is frontend-only. No backend server, API client, database, ORM, payment integration or external account authentication is included. The local demo session and sample data are placeholders for the teammates who will implement the backend and connect real services.
