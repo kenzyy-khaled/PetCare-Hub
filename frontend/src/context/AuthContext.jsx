@@ -13,8 +13,8 @@ function readStorage(key,fallback){try{return JSON.parse(localStorage.getItem(ke
 export function AuthProvider({children}){
  const [user,setUser]=useState(()=>readStorage(USER_KEY,readStorage("PetCare Hub-demo-user",null)));
  const [registered,setRegistered]=useState(()=>readStorage(ACCOUNTS_KEY,readStorage("PetCare Hub-demo-accounts",[])));
- useEffect(()=>{if(user)localStorage.setItem(USER_KEY,JSON.stringify(user));else localStorage.removeItem(USER_KEY)},[user]);
- useEffect(()=>localStorage.setItem(ACCOUNTS_KEY,JSON.stringify(registered)),[registered]);
+ useEffect(()=>{localStorage.removeItem("PetCare Hub-demo-user");if(user)localStorage.setItem(USER_KEY,JSON.stringify(user));else localStorage.removeItem(USER_KEY)},[user]);
+ useEffect(()=>{localStorage.removeItem("PetCare Hub-demo-accounts");localStorage.setItem(ACCOUNTS_KEY,JSON.stringify(registered))},[registered]);
  const value=useMemo(()=>({user,
  login:(email,password,role)=>{const clean=email.trim().toLowerCase();const account=[...demoAccounts,...registered].find(a=>a.email.toLowerCase()===clean&&a.password===password&&(!role||a.role===role));if(!account)return{ok:false,message:"بيانات الدخول أو نوع الحساب غير صحيح. اختار حساب تجريبي من القائمة وجرب تاني."};const session={name:account.name,email:account.email,role:account.role};setUser(session);return{ok:true,user:session}},
  register:(details)=>{const email=details.email.trim().toLowerCase();if([...demoAccounts,...registered].some(a=>a.email.toLowerCase()===email))return{ok:false,message:"الإيميل ده مسجل بالفعل. سجل دخول بدل ما تعمل حساب جديد."};const account={...details,email,name:details.name.trim()};setRegistered(p=>[...p,account]);const session={name:account.name,email:account.email,role:account.role};setUser(session);return{ok:true,user:session}},
