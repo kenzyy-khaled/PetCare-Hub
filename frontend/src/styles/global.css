@@ -35,3 +35,39 @@ body.sidebar-collapsed .sidebar-toggle{left:14px}
 @media(max-width:760px){.sidebar-toggle,.sidebar-toggle.is-open{left:12px;top:12px}.app-sidebar{transform:translateX(-105%)}.app-sidebar.sidebar-open{transform:translateX(0)}body.sidebar-collapsed .app-content,body.sidebar-collapsed .auth-content{margin-left:0}.sidebar-scrim{display:block;position:fixed;inset:0;z-index:90;border:0;background:#103d3555}}
 @media(min-width:761px){.sidebar-scrim{display:none!important}.app-sidebar.sidebar-open{transform:translateX(0)}}
 @media(max-width:560px){.product-detail{grid-template-columns:1fr}.product-detail img{height:180px}}
+
+
+/* Final navigation, card interaction and Egyptian localization polish */
+.sidebar-toggle{display:grid;place-items:center;position:fixed;z-index:130;left:12px;top:13px;width:44px;height:44px;border:1px solid #deeee4;border-radius:14px;background:#fffefa;color:#103d35;box-shadow:0 6px 18px #103d351c;cursor:pointer;transition:transform .2s,background .2s}
+.sidebar-toggle:hover{transform:scale(1.06);background:#e7e4ff}
+.sidebar-brand{gap:8px}.sidebar-brand>a{min-width:0}.sidebar-brand-text{white-space:nowrap}.sidebar-collapse{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;border:0;border-radius:11px;background:#e4f2e8;color:#315e48;cursor:pointer}.sidebar-collapse:hover{background:#c8c1ff}
+.app-sidebar.sidebar-collapsed{width:82px;padding-left:12px;padding-right:12px}
+.app-sidebar.sidebar-collapsed .sidebar-brand{justify-content:center;padding-left:0;padding-right:0}
+.app-sidebar.sidebar-collapsed .sidebar-brand>a{display:none}
+.app-sidebar.sidebar-collapsed .sidebar-link{justify-content:center;padding:13px 8px}
+.app-sidebar.sidebar-collapsed .sidebar-link>span,.app-sidebar.sidebar-collapsed .sidebar-link>svg:last-child,.app-sidebar.sidebar-collapsed .sidebar-caption,.app-sidebar.sidebar-collapsed .sidebar-user .user-details,.app-sidebar.sidebar-collapsed .sidebar-bottom>small,.app-sidebar.sidebar-collapsed .sidebar-status,.app-sidebar.sidebar-collapsed .sidebar-auth,.app-sidebar.sidebar-collapsed .sidebar-register,.app-sidebar.sidebar-collapsed .sidebar-logout>span{display:none}
+.app-sidebar.sidebar-collapsed .sidebar-user{justify-content:center;padding:12px 0}
+.app-sidebar.sidebar-collapsed .sidebar-bottom{justify-items:center}
+.app-sidebar.sidebar-collapsed .sidebar-collapse{transform:rotate(180deg)}
+.app-content{transition:margin-left .25s ease}
+body:has(.app-sidebar.sidebar-collapsed) .app-content,body:has(.app-sidebar.sidebar-collapsed) .auth-content{margin-left:82px}
+.pet-card-button{width:100%;border:0;text-align:left;cursor:pointer;font:inherit;position:relative;overflow:hidden}
+.pet-card-hint{display:block;padding:0 16px 14px;font-size:12px;font-weight:900;color:#315e48}
+.product-card-clickable{cursor:pointer}
+.product-card-clickable:focus-visible{outline:3px solid #c8c1ff;outline-offset:3px}
+.product-detail{display:grid;grid-template-columns:minmax(180px,.8fr) 1fr;gap:24px;align-items:center}
+.product-detail>img{width:100%;height:230px;object-fit:cover;border-radius:16px}
+@media(max-width:760px){
+ .app-sidebar{transform:translateX(-105%);width:280px}
+ .app-sidebar.sidebar-mobile-open{transform:translateX(0)}
+ .app-sidebar.sidebar-collapsed{width:280px;padding:22px 16px 16px}
+ .app-sidebar.sidebar-collapsed .sidebar-brand>a{display:flex}
+ .app-sidebar.sidebar-collapsed .sidebar-link{justify-content:flex-start;padding:12px 13px}
+ .app-sidebar.sidebar-collapsed .sidebar-link>span,.app-sidebar.sidebar-collapsed .sidebar-caption,.app-sidebar.sidebar-collapsed .sidebar-bottom>small,.app-sidebar.sidebar-collapsed .sidebar-auth,.app-sidebar.sidebar-collapsed .sidebar-register{display:flex}
+ .app-sidebar.sidebar-collapsed .sidebar-link>svg:last-child{display:block}
+ .app-sidebar.sidebar-collapsed .sidebar-user .user-details{display:grid}
+ .app-sidebar.sidebar-collapsed .sidebar-user{justify-content:flex-start}
+ .app-sidebar.sidebar-collapsed .sidebar-bottom{justify-items:stretch}
+ body:has(.app-sidebar.sidebar-collapsed) .app-content,body:has(.app-sidebar.sidebar-collapsed) .auth-content{margin-left:0}
+ .product-detail{grid-template-columns:1fr}
+}
