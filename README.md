@@ -1,6 +1,6 @@
-# PetCare Hub — Pawpals Frontend
+# PetCare Hub — PetCare Hub Frontend
 
-A frontend-only React application for the PetCare Hub university project. The colorful Pawpals design is preserved, with a responsive fixed sidebar and role-based demo workspaces.
+A frontend-only React application for the PetCare Hub university project. The colorful PetCare Hub design is preserved, with a responsive fixed sidebar and role-based demo workspaces.
 
 ## Tech stack
 - React 18 + Vite
@@ -18,16 +18,16 @@ npm run dev
 ```
 
 ## Demo accounts
-All demo accounts use the password `Pawpals123`. Choose the matching account type on the Login page.
+All demo accounts use the password `PetCare Hub123`. Choose the matching account type on the Login page.
 
 | Role | Demo email |
 |---|---|
-| Pet Owner | owner@pawpals.demo |
-| Veterinarian | vet@pawpals.demo |
-| Shelter Staff | shelter@pawpals.demo |
-| Pet Shop Owner | shop@pawpals.demo |
-| Service Provider | provider@pawpals.demo |
-| Administrator | admin@pawpals.demo |
+| Pet Owner | owner@PetCare Hub.demo |
+| Veterinarian | vet@PetCare Hub.demo |
+| Shelter Staff | shelter@PetCare Hub.demo |
+| Pet Shop Owner | shop@PetCare Hub.demo |
+| Service Provider | provider@PetCare Hub.demo |
+| Administrator | admin@PetCare Hub.demo |
 
 ## Frontend routes
 | Page | Route | Access |
