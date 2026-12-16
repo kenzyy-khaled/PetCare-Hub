@@ -1,12 +1,12 @@
-# PetCare Hub — Frontend
+# PetCare Hub — Pawpals Frontend
 
-A frontend-only React application for the PetCare Hub university project. The Pawpals visual design is intentionally preserved.
+A frontend-only React application for the PetCare Hub university project. The colorful Pawpals design is preserved, with a responsive fixed sidebar and role-based demo workspaces.
 
 ## Tech stack
-- React 18
-- Vite
+- React 18 + Vite
 - React Router
-- Plain CSS
+- JavaScript / JSX
+- CSS
 - Lucide icons
 
 ## Run locally
@@ -17,54 +17,63 @@ npm install
 npm run dev
 ```
 
-Vite serves the app at http://localhost:5173.
+## Demo accounts
+All demo accounts use the password `Pawpals123`. Choose the matching account type on the Login page.
+
+| Role | Demo email |
+|---|---|
+| Pet Owner | owner@pawpals.demo |
+| Veterinarian | vet@pawpals.demo |
+| Shelter Staff | shelter@pawpals.demo |
+| Pet Shop Owner | shop@pawpals.demo |
+| Service Provider | provider@pawpals.demo |
+| Administrator | admin@pawpals.demo |
 
 ## Frontend routes
-| Page | Route |
-|---|---|
-| Home | / |
-| Login | /auth/login |
-| Registration | /auth/register |
-| Adoption | /adoption |
-| Services | /services |
-| Marketplace | /marketplace |
-| Pet Owner Dashboard | /owner/dashboard |
-| Pet Healthcare | /owner/healthcare |
-| Veterinarian Dashboard | /veterinarian/dashboard |
-| Shelter Staff Dashboard | /shelter/dashboard |
-| Pet Shop Owner Dashboard | /shop/dashboard |
-| Admin Dashboard | /admin/dashboard |
+| Page | Route | Access |
+|---|---|---|
+| Home | / | Public |
+| Login | /auth/login | Public |
+| Registration | /auth/register | Public |
+| Adoption | /adoption | Public browse; Pet Owner login required to apply |
+| Services | /services | Public browse; Pet Owner login required to book |
+| Marketplace | /marketplace | Public browse; Pet Owner login required to buy |
+| Pet Owner Dashboard | /owner/dashboard | Pet Owner |
+| Pet Healthcare | /owner/healthcare | Pet Owner |
+| Veterinarian Dashboard | /veterinarian/dashboard | Veterinarian |
+| Shelter Staff Dashboard | /shelter/dashboard | Shelter Staff |
+| Pet Shop Owner Dashboard | /shop/dashboard | Pet Shop Owner |
+| Service Provider Dashboard | /provider/dashboard | Service Provider |
+| Admin Dashboard | /admin/dashboard | Administrator |
+
+## Authentication and demo behavior
+- The app has a frontend-only demo authentication context.
+- A successful demo login stores the current demo user in browser localStorage so refreshes keep the demo session.
+- Each dashboard route is guarded by its matching role. Guests are redirected to Login; users with a different role are redirected to their own workspace.
+- Logout clears the demo session.
+- Registration creates a local preview session only; it does not create a real account.
+- Demo cart, booking and adoption actions are visual/local previews only.
 
 ## Folder structure
 ```text
 frontend/
 ├── public/
-│   ├── images/
-│   └── icons/
 ├── src/
 │   ├── assets/
 │   ├── components/
-│   │   ├── layout/       # Navbar, Footer, SiteShell, DashboardLayout
+│   │   ├── layout/       # Navbar, Sidebar, SiteShell, DashboardLayout, ProtectedRoute
 │   │   └── ui/           # Reusable UI components
-│   ├── context/          # Shared React context
-│   ├── data/             # Static demo content
-│   ├── features/
-│   │   ├── adoption/
-│   │   ├── booking/
-│   │   ├── healthcare/
-│   │   ├── marketplace/
-│   │   └── pets/
-│   ├── hooks/            # Reusable React hooks
-│   ├── pages/            # Route-level page components
-│   ├── styles/           # Global styles and theme
-│   └── types/            # Shared frontend types
+│   ├── context/          # Frontend demo authentication context
+│   ├── data/             # Reserved for static demo content
+│   ├── features/         # Reserved feature modules
+│   ├── hooks/            # Reserved reusable hooks
+│   ├── pages/            # Route-level pages and role dashboards
+│   ├── styles/           # Global theme and responsive styles
+│   └── types/            # Reserved for future team contracts
 ├── index.html
 ├── package.json
 └── vite.config.js
 ```
 
-## Notes for the team
-- This branch contains frontend code only. No API client, server, backend, database, ORM, or environment secrets are included.
-- Forms, booking, cart and dashboard numbers are visual/demo interactions only; they do not save or transmit data.
-- The empty feature folders are reserved for future frontend components and integration work.
-- Backend/API/database implementation is intentionally left to the teammates responsible for those layers.
+## Backend integration boundary
+This branch is frontend-only. No backend server, API client, database, ORM, payment integration or external account authentication is included. The local demo session and sample data are placeholders for the teammates who will implement the backend and connect real services.
