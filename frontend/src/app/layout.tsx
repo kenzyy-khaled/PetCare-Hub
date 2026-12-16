@@ -1,1 +1,0 @@
-import type { Metadata } from "next"; import "./globals.css"; export const metadata:Metadata={title:"PetCare Hub | Happy pets, healthier lives",description:"Healthcare, services, adoption and shopping for every pet."}; export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
