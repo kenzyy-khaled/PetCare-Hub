@@ -34,6 +34,7 @@ All demo accounts use the password `Pawpals123`. Choose the matching account typ
 |---|---|---|
 | Home | / | Public |
 | Login | /auth/login | Public |
+| Member Portals | /portals | Public |
 | Registration | /auth/register | Public |
 | Adoption | /adoption | Public browse; Pet Owner login required to apply |
 | Services | /services | Public browse; Pet Owner login required to book |
@@ -51,7 +52,7 @@ All demo accounts use the password `Pawpals123`. Choose the matching account typ
 - A successful demo login stores the current demo user in browser localStorage so refreshes keep the demo session.
 - Each dashboard route is guarded by its matching role. Guests are redirected to Login; users with a different role are redirected to their own workspace.
 - Logout clears the demo session.
-- Registration creates a local preview session only; it does not create a real account.
+- Registration stores a demo account in browser localStorage so it can be used again after logout; it does not create a real server account.
 - Demo cart, booking and adoption actions are visual/local previews only.
 
 ## Folder structure
