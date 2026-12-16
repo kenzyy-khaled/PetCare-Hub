@@ -1,0 +1,1 @@
+export function PetCard({name,kind,age,image,color}:{name:string;kind:string;age:string;image:string;color:string}){return <article className="pet-card" style={{background:color}}><img src={image} alt={name}/><div className="pet-meta"><strong>{name}</strong><small>♀ {kind}　·　{age}</small></div></article>}
