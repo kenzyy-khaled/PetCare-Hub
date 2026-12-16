@@ -71,3 +71,6 @@ body:has(.app-sidebar.sidebar-collapsed) .app-content,body:has(.app-sidebar.side
  body:has(.app-sidebar.sidebar-collapsed) .app-content,body:has(.app-sidebar.sidebar-collapsed) .auth-content{margin-left:0}
  .product-detail{grid-template-columns:1fr}
 }
+
+.sidebar-brand{padding-top:56px}
+@media(max-width:760px){.sidebar-brand{padding-top:56px}}
