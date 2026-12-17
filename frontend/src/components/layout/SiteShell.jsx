@@ -1,1 +1,12 @@
-import {Navbar} from "./Navbar.jsx";import {Footer} from "./Footer.jsx";import {Sidebar} from "./Sidebar.jsx";export function SiteShell({children}){return <><Sidebar/><div className="app-content"><Navbar/>{children}<Footer/></div></>}
+import {Navbar} from "./Navbar.jsx";
+import {Footer} from "./Footer.jsx";
+
+export function SiteShell({children}) {
+  return (
+    <div className="app-content">
+      <Navbar />
+      {children}
+      <Footer />
+    </div>
+  );
+}

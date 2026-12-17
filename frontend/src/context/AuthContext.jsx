@@ -14,7 +14,7 @@ function readStorage(key,fallback){try{return JSON.parse(localStorage.getItem(ke
 export function AuthProvider({children}){
  const[user,setUser]=useState(()=>readStorage("petcarehub-demo-user",readStorage("PetCare Hub-demo-user",null)));
  const[registered,setRegistered]=useState(()=>readStorage("petcarehub-demo-accounts",readStorage("PetCare Hub-demo-accounts",[])));
- useEffect(()=>{if(user)localStorage.setItem("petcarehub-demo-user",JSON.stringify(user));else localStorage.removeItem("petcarehub-demo-user")},[user]);
+ useEffect(()=>{if(user)localStorage.setItem("petcarehub-demo-user",JSON.stringify(user));else localStorage.removeItem("petcarehub-demo-user");localStorage.removeItem("PetCare Hub-demo-user")},[user]);
  useEffect(()=>{localStorage.setItem("petcarehub-demo-accounts",JSON.stringify(registered))},[registered]);
  const value=useMemo(()=>({user,login:(email,password,role)=>{
   const normalized=(email||"").trim().toLowerCase();
@@ -26,7 +26,7 @@ export function AuthProvider({children}){
   const email=details.email.trim().toLowerCase();
   if([...demoAccounts,...registered].some(a=>a.email?.toLowerCase()===email||(a.aliases||[]).some(x=>x.toLowerCase()===email)))return {ok:false,message:"This email is already registered. Please log in instead."};
   const account={...details,email,name:details.name.trim()};setRegistered(prev=>[...prev,account]);const session={name:account.name,email:account.email,role:account.role};setUser(session);return {ok:true,user:session};
- },logout:()=>setUser(null)}),[user,registered]);
+ },logout:()=>{localStorage.removeItem("petcarehub-demo-user");localStorage.removeItem("PetCare Hub-demo-user");sessionStorage.removeItem("petcare-selected-adoption");sessionStorage.removeItem("petcare-pending-service");sessionStorage.removeItem("petcare-pending-service-date");sessionStorage.removeItem("petcare-pending-product");localStorage.removeItem("petcare-cart");if(user?.email)localStorage.removeItem(`petcare-cart-${user.email}`);setUser(null)}}),[user,registered]);
  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 export function useAuth(){return useContext(AuthContext)}
