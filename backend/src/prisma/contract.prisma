@@ -1,0 +1,57 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+enum UserRole {
+  PET_OWNER
+  VETERINARIAN
+  SHELTER_STAFF
+  PET_SHOP_OWNER
+  SERVICE_PROVIDER
+  ADMINISTRATOR
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id        Int           @id @default(autoincrement())
+  name      String
+  email     String        @unique
+  password  String
+  phone     String?
+  role      UserRole      @default(PET_OWNER)
+  status    AccountStatus @default(ACTIVE)
+
+  pets      Pet[]
+
+  createdAt DateTime      @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}
+
+model Pet {
+  id                Int      @id @default(autoincrement())
+  name              String
+  species           String
+  breed             String
+  birthDate         DateTime?
+  sex               String?
+  weight            String?
+  color             String?
+  allergies         String?
+  medicalNotes      String?
+  vaccinationStatus String   @default("Not recorded")
+  notes             String?
+  imageUrl          String?
+
+  ownerId           Int
+  owner             User     @relation(fields: [ownerId], references: [id])
+
+  createdAt         DateTime @default(now()) @onCreate(now())
+  updatedAt         temporal.UpdatedAt
+}
