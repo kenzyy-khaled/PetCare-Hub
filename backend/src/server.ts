@@ -1,11 +1,17 @@
-﻿import 'dotenv/config';
+﻿
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { db } from './prisma/db.js';
+
 import authRoutes from './modules/auth/auth.routes.js';
-import { authenticateToken } from './modules/auth/auth.middleware.js';
-import { authorizeRoles } from './modules/auth/auth.middleware.js';
 import petsRoutes from './modules/pets/pets.routes.js';
+import medicalRecordsRoutes from './modules/medical-records/medical-records.routes.js';
+
+import {
+  authenticateToken,
+  authorizeRoles,
+} from './modules/auth/auth.middleware.js';
 
 const app = express();
 
@@ -17,6 +23,7 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/pets', petsRoutes);
+app.use('/api/medical-records', medicalRecordsRoutes);
 
 // Protected route: any authenticated user
 app.get('/api/protected', authenticateToken, (req, res) => {

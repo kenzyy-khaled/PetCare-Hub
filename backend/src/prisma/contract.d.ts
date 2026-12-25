@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a4e6d6f655c531bbf4da2ec4b093e9c1ddcadf9ed5753b225ad8d215ee89b04b'>;
+  StorageHashBase<'00fc8b80b37981d10ab62f7d19a51ebc80fef6d8023abe1868ae423ca6f7a941'>;
 export type ExecutionHash =
-  ExecutionHashBase<'3d66e2f34976f6ac4aea521b1ba42a30d7d39b913628abf1918d9364eba6b575'>;
+  ExecutionHashBase<'a3dc6c797c4c4a4fcb9b28727b0dff2b2c4e7ece22af65f05f6928468a641429'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -376,6 +376,22 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_MedicalRecord = {
+    createdAt: FieldOutputTypes['public']['MedicalRecord']['createdAt'];
+    diagnosis: FieldOutputTypes['public']['MedicalRecord']['diagnosis'];
+    id: FieldOutputTypes['public']['MedicalRecord']['id'];
+    notes: FieldOutputTypes['public']['MedicalRecord']['notes'];
+    petId: FieldOutputTypes['public']['MedicalRecord']['petId'];
+    prescription: FieldOutputTypes['public']['MedicalRecord']['prescription'];
+    symptoms: FieldOutputTypes['public']['MedicalRecord']['symptoms'];
+    treatment: FieldOutputTypes['public']['MedicalRecord']['treatment'];
+    updatedAt: FieldOutputTypes['public']['MedicalRecord']['updatedAt'];
+    veterinarianId: FieldOutputTypes['public']['MedicalRecord']['veterinarianId'];
+    visitDate: FieldOutputTypes['public']['MedicalRecord']['visitDate'];
+    pet: public_Pet;
+    veterinarian: public_User | null;
+    readonly [RelationKeys]?: 'pet' | 'veterinarian';
+  };
   export type public_Pet = {
     allergies: FieldOutputTypes['public']['Pet']['allergies'];
     birthDate: FieldOutputTypes['public']['Pet']['birthDate'];
@@ -393,8 +409,9 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['Pet']['updatedAt'];
     vaccinationStatus: FieldOutputTypes['public']['Pet']['vaccinationStatus'];
     weight: FieldOutputTypes['public']['Pet']['weight'];
+    medicalRecords: public_MedicalRecord[];
     owner: public_User;
-    readonly [RelationKeys]?: 'owner';
+    readonly [RelationKeys]?: 'medicalRecords' | 'owner';
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
@@ -406,13 +423,15 @@ export namespace Models {
     role: FieldOutputTypes['public']['User']['role'];
     status: FieldOutputTypes['public']['User']['status'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
+    medicalRecordsAsVeterinarian: public_MedicalRecord[];
     pets: public_Pet[];
-    readonly [RelationKeys]?: 'pets';
+    readonly [RelationKeys]?: 'medicalRecordsAsVeterinarian' | 'pets';
   };
 }
 
 export declare const models: {
   public: {
+    MedicalRecord: Models.public_MedicalRecord;
     Pet: Models.public_Pet;
     User: Models.public_User;
   };
@@ -436,6 +455,127 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly MedicalRecord: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly diagnosis: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly notes: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly petId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly prescription: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly symptoms: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly treatment: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly veterinarianId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly visitDate: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'MedicalRecord_petId_idx_2a5350a7';
+                  readonly prefix: 'MedicalRecord_petId_idx';
+                  readonly columns: readonly ['petId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'MedicalRecord_veterinarianId_idx_fd16cbdb';
+                  readonly prefix: 'MedicalRecord_veterinarianId_idx';
+                  readonly columns: readonly ['veterinarianId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'MedicalRecord';
+                    readonly columns: readonly ['petId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Pet';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'MedicalRecord';
+                    readonly columns: readonly ['veterinarianId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly Pet: {
               columns: {
                 readonly allergies: {
@@ -677,6 +817,10 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly MedicalRecord: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'MedicalRecord';
+    };
     readonly Pet: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pet' };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
   };
@@ -684,6 +828,103 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly MedicalRecord: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly diagnosis: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly notes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly petId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly prescription: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly symptoms: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly treatment: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly veterinarianId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly visitDate: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly pet: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pet' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['petId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly veterinarian: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['veterinarianId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'MedicalRecord';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly diagnosis: { readonly column: 'diagnosis' };
+                readonly id: { readonly column: 'id' };
+                readonly notes: { readonly column: 'notes' };
+                readonly petId: { readonly column: 'petId' };
+                readonly prescription: { readonly column: 'prescription' };
+                readonly symptoms: { readonly column: 'symptoms' };
+                readonly treatment: { readonly column: 'treatment' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly veterinarianId: { readonly column: 'veterinarianId' };
+                readonly visitDate: { readonly column: 'visitDate' };
+              };
+            };
+          };
           readonly Pet: {
             readonly fields: {
               readonly allergies: {
@@ -764,6 +1005,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly medicalRecords: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'MedicalRecord';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['petId'];
+                };
+              };
               readonly owner: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -845,6 +1097,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly medicalRecordsAsVeterinarian: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'MedicalRecord';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['veterinarianId'];
+                };
+              };
               readonly pets: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pet' };
                 readonly cardinality: '1:N';
@@ -938,6 +1201,35 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'MedicalRecord';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'MedicalRecord';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: {
             readonly id: 'timestampNow';

@@ -1,3 +1,4 @@
+
 // use prisma-8
 
 capabilities {
@@ -30,6 +31,8 @@ model User {
 
   pets      Pet[]
 
+  medicalRecordsAsVeterinarian MedicalRecord[] @relation("MedicalRecordVeterinarian")
+
   createdAt DateTime      @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
 }
@@ -52,6 +55,31 @@ model Pet {
   ownerId           Int
   owner             User     @relation(fields: [ownerId], references: [id])
 
+  medicalRecords    MedicalRecord[]
+
   createdAt         DateTime @default(now()) @onCreate(now())
   updatedAt         temporal.UpdatedAt
+}
+
+model MedicalRecord {
+  id              Int      @id @default(autoincrement())
+
+  petId           Int
+  pet             Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  veterinarianId  Int?
+  veterinarian    User?    @relation("MedicalRecordVeterinarian", fields: [veterinarianId], references: [id], onDelete: SetNull)
+
+  diagnosis       String
+  symptoms        String?
+  treatment       String?
+  prescription    String?
+  notes           String?
+  visitDate       DateTime @default(now())
+
+  createdAt       DateTime @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+
+  @@index([petId])
+  @@index([veterinarianId])
 }
