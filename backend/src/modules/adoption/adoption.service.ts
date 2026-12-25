@@ -19,6 +19,18 @@ export type ApplicationStatus =
   | 'CONFIRMED'
   | 'CANCELLED';
 
+const PUBLIC_LISTING_STATUSES: ListingStatus[] = [
+  'AVAILABLE',
+  'ON_HOLD',
+  'ADOPTED',
+];
+
+const SHELTER_MUTABLE_STATUSES: ListingStatus[] = [
+  'AVAILABLE',
+  'ON_HOLD',
+  'ADOPTED',
+];
+
 const VALID_LISTING_STATUSES: ListingStatus[] = [
   'AVAILABLE',
   'ON_HOLD',
@@ -50,9 +62,9 @@ function formatListing<T extends { adoptionFee: string }>(listing: T) {
   };
 }
 
-function formatApplication<T extends { fee: string; listing?: { adoptionFee: string } | null }>(
-  application: T
-) {
+function formatApplication<
+  T extends { fee: string; listing?: { adoptionFee: string } | null },
+>(application: T) {
   return {
     ...application,
     fee: toMoneyNumber(application.fee),
@@ -77,30 +89,27 @@ export interface CreateListingInput {
   status?: ListingStatus;
 }
 
-export async function listAdoptionListings(filters: {
+// Public browse: NEVER leaks PENDING_MODERATION or REJECTED listings
+export async function listPublicAdoptionListings(filters: {
   species?: string;
   search?: string;
   status?: string;
-  includeAll?: boolean;
 }) {
   const species = filters.species?.trim();
+  const speciesFilter = species && species !== 'All' ? species : undefined;
   const search = filters.search?.trim();
   const statusInput = filters.status?.trim() as ListingStatus | undefined;
 
-  if (statusInput && !VALID_LISTING_STATUSES.includes(statusInput)) {
-    throw new AppError(400, 'Invalid adoption listing status filter');
+  let effectiveStatus: ListingStatus = 'AVAILABLE';
+  if (statusInput) {
+    if (!PUBLIC_LISTING_STATUSES.includes(statusInput)) {
+      return [];
+    }
+    effectiveStatus = statusInput;
   }
 
-  const effectiveStatus: ListingStatus | undefined = statusInput
-    ? statusInput
-    : filters.includeAll
-      ? undefined
-      : 'AVAILABLE';
-
-  const speciesFilter = species && species !== 'All' ? species : undefined;
-
   const listings = await db.orm.public.AdoptionListing
-    .with((q) => (effectiveStatus !== undefined ? q.where({ status: effectiveStatus }) : undefined))
+    .where({ status: effectiveStatus })
     .with((q) => (speciesFilter ? q.where((l) => l.species.ilike(speciesFilter)) : undefined))
     .with(
       (q) =>
@@ -126,6 +135,28 @@ export async function listAdoptionListings(filters: {
   }));
 }
 
+// Protected shelter/admin listing view (scoped to shelterStaffId for SHELTER_STAFF)
+export async function listShelterAdoptionListings(
+  actorId: number,
+  actorRole: string
+) {
+  const listings = await db.orm.public.AdoptionListing
+    .with((q) =>
+      actorRole !== 'ADMINISTRATOR'
+        ? q.where({ shelterStaffId: actorId })
+        : undefined
+    )
+    .include('shelterStaff', (u) => u.select('id', 'name', 'email'))
+    .include('applications', (a) => a.count())
+    .orderBy((l) => l.createdAt.desc())
+    .all();
+
+  return listings.map((l) => ({
+    ...formatListing(l),
+    applicationsCount: l.applications,
+  }));
+}
+
 export async function getAdoptionListingById(listingId: number) {
   const listing = await db.orm.public.AdoptionListing
     .where((l) => l.id.eq(listingId))
@@ -133,7 +164,7 @@ export async function getAdoptionListingById(listingId: number) {
     .include('applications', (a) => a.count())
     .first();
 
-  if (!listing) {
+  if (!listing || !PUBLIC_LISTING_STATUSES.includes(listing.status as ListingStatus)) {
     throw new AppError(404, 'Adoption listing not found');
   }
 
@@ -147,10 +178,10 @@ export async function createAdoptionListing(
   shelterStaffId: number,
   input: CreateListingInput
 ) {
-  const name = input.name?.trim();
-  const species = input.species?.trim();
-  const breed = input.breed?.trim();
-  const age = input.age?.trim();
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  const species = typeof input.species === 'string' ? input.species.trim() : '';
+  const breed = typeof input.breed === 'string' ? input.breed.trim() : '';
+  const age = typeof input.age === 'string' ? input.age.trim() : '';
 
   if (!name || !species || !breed || !age) {
     throw new AppError(400, 'Name, species, breed, and age are required');
@@ -162,7 +193,7 @@ export async function createAdoptionListing(
       : '500.00';
 
   const status: ListingStatus = input.status ?? 'AVAILABLE';
-  if (!VALID_LISTING_STATUSES.includes(status)) {
+  if (!SHELTER_MUTABLE_STATUSES.includes(status)) {
     throw new AppError(400, 'Invalid listing status');
   }
 
@@ -171,12 +202,21 @@ export async function createAdoptionListing(
     species,
     breed,
     age,
-    sex: input.sex?.trim() || null,
-    healthStatus: input.healthStatus?.trim() || 'Healthy & Vaccinated',
-    temperament: input.temperament?.trim() || null,
-    description: input.description?.trim() || null,
-    imageUrl: input.imageUrl?.trim() || null,
-    cardColor: input.cardColor?.trim() || '#78bfd2',
+    sex: typeof input.sex === 'string' ? input.sex.trim() || null : null,
+    healthStatus:
+      typeof input.healthStatus === 'string' && input.healthStatus.trim()
+        ? input.healthStatus.trim()
+        : 'Healthy & Vaccinated',
+    temperament:
+      typeof input.temperament === 'string' ? input.temperament.trim() || null : null,
+    description:
+      typeof input.description === 'string' ? input.description.trim() || null : null,
+    imageUrl:
+      typeof input.imageUrl === 'string' ? input.imageUrl.trim() || null : null,
+    cardColor:
+      typeof input.cardColor === 'string' && input.cardColor.trim()
+        ? input.cardColor.trim()
+        : '#78bfd2',
     adoptionFee,
     status,
     shelterStaffId,
@@ -203,15 +243,27 @@ export async function updateAdoptionListing(
     throw new AppError(403, 'You can only update your own adoption listings');
   }
 
+  // Prevent shelter staff from overriding admin moderation rejections/holds
+  if (
+    actorRole !== 'ADMINISTRATOR' &&
+    ['REJECTED', 'PENDING_MODERATION'].includes(existing.status) &&
+    input.status !== undefined &&
+    input.status !== existing.status
+  ) {
+    throw new AppError(
+      403,
+      'Only an administrator can change the status of a moderated listing'
+    );
+  }
+
   const data: Record<string, unknown> = {};
 
   for (const field of ['name', 'species', 'breed', 'age'] as const) {
     if (input[field] !== undefined) {
-      const trimmed = input[field]!.trim();
-      if (!trimmed) {
+      if (typeof input[field] !== 'string' || !input[field]!.trim()) {
         throw new AppError(400, `${field} cannot be empty`);
       }
-      data[field] = trimmed;
+      data[field] = input[field]!.trim();
     }
   }
 
@@ -224,7 +276,8 @@ export async function updateAdoptionListing(
     'cardColor',
   ] as const) {
     if (input[field] !== undefined) {
-      data[field] = input[field]!.trim() || null;
+      data[field] =
+        typeof input[field] === 'string' ? input[field]!.trim() || null : null;
     }
   }
 
@@ -233,7 +286,11 @@ export async function updateAdoptionListing(
   }
 
   if (input.status !== undefined) {
-    if (!VALID_LISTING_STATUSES.includes(input.status)) {
+    const allowed =
+      actorRole === 'ADMINISTRATOR'
+        ? VALID_LISTING_STATUSES
+        : SHELTER_MUTABLE_STATUSES;
+    if (!allowed.includes(input.status)) {
       throw new AppError(400, 'Invalid listing status');
     }
     data.status = input.status;
@@ -300,18 +357,6 @@ export async function submitAdoptionApplication(
   applicantId: number,
   input: SubmitApplicationInput
 ) {
-  const listing = await db.orm.public.AdoptionListing
-    .where((l) => l.id.eq(input.listingId))
-    .first();
-
-  if (!listing) {
-    throw new AppError(404, 'Adoption listing not found');
-  }
-
-  if (listing.status !== 'AVAILABLE') {
-    throw new AppError(409, `This animal is currently ${listing.status.toLowerCase()} and not accepting applications`);
-  }
-
   const requiredFields: Array<[keyof SubmitApplicationInput, string]> = [
     ['fullName', 'Full name'],
     ['email', 'Email'],
@@ -330,23 +375,42 @@ export async function submitAdoptionApplication(
     }
   }
 
-  const existingActive = await db.orm.public.AdoptionApplication
-    .where((a) =>
-      and(
-        a.listingId.eq(listing.id),
-        a.applicantId.eq(applicantId),
-        a.status.in(ACTIVE_APPLICATION_STATUSES)
+  const { created, listing } = await db.transaction(async (tx) => {
+    const lockedListing = await tx.orm.public.AdoptionListing
+      .where((l) => l.id.eq(input.listingId))
+      .forUpdate()
+      .first();
+
+    if (!lockedListing) {
+      throw new AppError(404, 'Adoption listing not found');
+    }
+
+    if (lockedListing.status !== 'AVAILABLE') {
+      throw new AppError(
+        409,
+        `This animal is currently ${lockedListing.status.toLowerCase()} and not accepting applications`
+      );
+    }
+
+    const existingActive = await tx.orm.public.AdoptionApplication
+      .where((a) =>
+        and(
+          a.listingId.eq(lockedListing.id),
+          a.applicantId.eq(applicantId),
+          a.status.in(ACTIVE_APPLICATION_STATUSES)
+        )
       )
-    )
-    .first();
+      .first();
 
-  if (existingActive) {
-    throw new AppError(409, 'You already have an active adoption application for this animal');
-  }
+    if (existingActive) {
+      throw new AppError(
+        409,
+        'You already have an active adoption application for this animal'
+      );
+    }
 
-  const application = await db.transaction(async (tx) => {
-    const created = await tx.orm.public.AdoptionApplication.create({
-      listingId: listing.id,
+    const app = await tx.orm.public.AdoptionApplication.create({
+      listingId: lockedListing.id,
       applicantId,
       fullName: input.fullName.trim(),
       email: input.email.trim().toLowerCase(),
@@ -356,27 +420,31 @@ export async function submitAdoptionApplication(
       homeType: input.homeType.trim(),
       experience: input.experience.trim(),
       collectionDate: input.collectionDate.trim(),
-      paymentArrangement: input.paymentArrangement?.trim() || 'Pay on collection',
-      notes: input.notes?.trim() || null,
-      fee: listing.adoptionFee,
+      paymentArrangement:
+        typeof input.paymentArrangement === 'string' &&
+        input.paymentArrangement.trim()
+          ? input.paymentArrangement.trim()
+          : 'Pay on collection',
+      notes: typeof input.notes === 'string' ? input.notes.trim() || null : null,
+      fee: lockedListing.adoptionFee,
       status: 'SUBMITTED',
     });
 
     await createNotification(
       {
-        userId: listing.shelterStaffId,
+        userId: lockedListing.shelterStaffId,
         type: 'ADOPTION_APPLICATION',
-        title: `New adoption application for ${listing.name}`,
-        message: `${input.fullName.trim()} applied to adopt ${listing.name} (preferred collection: ${input.collectionDate.trim()}).`,
+        title: `New adoption application for ${lockedListing.name}`,
+        message: `${input.fullName.trim()} applied to adopt ${lockedListing.name} (preferred collection: ${input.collectionDate.trim()}).`,
         link: '/shelter/applications',
       },
       tx
     );
 
-    return created;
+    return { created: app, listing: lockedListing };
   });
 
-  return formatApplication({ ...application, listing });
+  return formatApplication({ ...created, listing });
 }
 
 export async function getMyAdoptionApplications(applicantId: number) {
@@ -389,16 +457,40 @@ export async function getMyAdoptionApplications(applicantId: number) {
   return apps.map((a) => formatApplication(a));
 }
 
-export async function getAllAdoptionApplications(filters: {
-  status?: string;
-  listingId?: number;
-}) {
+export async function getAllAdoptionApplications(
+  actorId: number,
+  actorRole: string,
+  filters: {
+    status?: string;
+    listingId?: number;
+  }
+) {
   const statusInput = filters.status?.trim() as ApplicationStatus | undefined;
-  const listingId = filters.listingId;
+  let listingIdFilter = filters.listingId;
+
+  let ownedListingIds: number[] | undefined;
+  if (actorRole !== 'ADMINISTRATOR') {
+    const ownedListings = await db.orm.public.AdoptionListing
+      .where({ shelterStaffId: actorId })
+      .select('id')
+      .all();
+    ownedListingIds = ownedListings.map((l) => l.id);
+    if (ownedListingIds.length === 0) {
+      return [];
+    }
+    if (listingIdFilter !== undefined && !ownedListingIds.includes(listingIdFilter)) {
+      return [];
+    }
+  }
 
   const apps = await db.orm.public.AdoptionApplication
-    .with((q) => statusInput !== undefined && q.where({ status: statusInput }))
-    .with((q) => listingId !== undefined && q.where({ listingId }))
+    .with((q) =>
+      ownedListingIds !== undefined
+        ? q.where((a) => a.listingId.in(ownedListingIds!))
+        : undefined
+    )
+    .with((q) => (statusInput !== undefined ? q.where({ status: statusInput }) : undefined))
+    .with((q) => (listingIdFilter !== undefined ? q.where({ listingId: listingIdFilter }) : undefined))
     .include('listing')
     .include('applicant', (u) => u.select('id', 'name', 'email', 'phone'))
     .orderBy((a) => a.createdAt.desc())
@@ -410,6 +502,7 @@ export async function getAllAdoptionApplications(filters: {
 export async function updateAdoptionApplicationStatus(
   applicationId: number,
   reviewerId: number,
+  reviewerRole: string,
   input: {
     status: ApplicationStatus;
     reviewNotes?: string;
@@ -422,33 +515,86 @@ export async function updateAdoptionApplicationStatus(
 
   if (
     input.status === 'RESCHEDULE_PROPOSED' &&
-    (!input.proposedCollectionDate || !input.proposedCollectionDate.trim())
+    (typeof input.proposedCollectionDate !== 'string' ||
+      !input.proposedCollectionDate.trim())
   ) {
-    throw new AppError(400, 'proposedCollectionDate is required when proposing a reschedule');
+    throw new AppError(
+      400,
+      'proposedCollectionDate is required when proposing a reschedule'
+    );
   }
 
-  const existing = await db.orm.public.AdoptionApplication
-    .where((a) => a.id.eq(applicationId))
-    .include('listing')
-    .first();
+  const { updated, listing } = await db.transaction(async (tx) => {
+    const existing = await tx.orm.public.AdoptionApplication
+      .where((a) => a.id.eq(applicationId))
+      .forUpdate()
+      .first();
 
-  if (!existing) {
-    throw new AppError(404, 'Adoption application not found');
-  }
+    if (!existing) {
+      throw new AppError(404, 'Adoption application not found');
+    }
 
-  if (existing.status === 'CANCELLED') {
-    throw new AppError(409, 'Cannot update a cancelled application');
-  }
+    const lockedListing = await tx.orm.public.AdoptionListing
+      .where((l) => l.id.eq(existing.listingId))
+      .forUpdate()
+      .first();
 
-  const updated = await db.transaction(async (tx) => {
+    if (!lockedListing) {
+      throw new AppError(404, 'Adoption listing not found');
+    }
+
+    // Critical #1: Enforce shelter staff ownership of the listing
+    if (
+      lockedListing.shelterStaffId !== reviewerId &&
+      reviewerRole !== 'ADMINISTRATOR'
+    ) {
+      throw new AppError(
+        403,
+        'You can only review applications for your own adoption listings'
+      );
+    }
+
+    // Important #3: Enforce valid application & listing transitions
+    if (existing.status === 'CANCELLED' || existing.status === 'DECLINED') {
+      throw new AppError(
+        409,
+        `Cannot update an application that is already ${existing.status.toLowerCase()}`
+      );
+    }
+
+    if (existing.status === 'APPROVED' && input.status !== 'DECLINED') {
+      throw new AppError(
+        409,
+        'An approved adoption application can only be declined if revoked'
+      );
+    }
+
+    if (
+      input.status === 'APPROVED' &&
+      lockedListing.status === 'ADOPTED'
+    ) {
+      throw new AppError(
+        409,
+        'This animal has already been adopted under another application'
+      );
+    }
+
     const app = await tx.orm.public.AdoptionApplication
       .where((a) => a.id.eq(applicationId))
       .updateFirst({
         status: input.status,
         reviewedById: reviewerId,
-        reviewNotes: input.reviewNotes?.trim() || existing.reviewNotes,
+        reviewNotes:
+          typeof input.reviewNotes === 'string'
+            ? input.reviewNotes.trim() || existing.reviewNotes
+            : existing.reviewNotes,
         ...(input.proposedCollectionDate !== undefined
-          ? { proposedCollectionDate: input.proposedCollectionDate.trim() || null }
+          ? {
+              proposedCollectionDate:
+                typeof input.proposedCollectionDate === 'string'
+                  ? input.proposedCollectionDate.trim() || null
+                  : null,
+            }
           : {}),
       });
 
@@ -458,37 +604,38 @@ export async function updateAdoptionApplicationStatus(
 
     if (input.status === 'APPROVED') {
       await tx.orm.public.AdoptionListing
-        .where((l) => l.id.eq(existing.listingId))
+        .where((l) => l.id.eq(lockedListing.id))
         .updateFirst({ status: 'ADOPTED' });
     } else if (input.status === 'DECLINED' && existing.status === 'APPROVED') {
       await tx.orm.public.AdoptionListing
-        .where((l) => l.id.eq(existing.listingId))
+        .where((l) => l.id.eq(lockedListing.id))
         .updateFirst({ status: 'AVAILABLE' });
     }
 
     const statusMessageMap: Record<string, string> = {
-      IN_REVIEW: `Your adoption application for ${existing.listing.name} is now under review.`,
-      APPROVED: `Congratulations! Your adoption application for ${existing.listing.name} was approved.`,
-      DECLINED: `Your adoption application for ${existing.listing.name} was declined.`,
-      RESCHEDULE_PROPOSED: `Shelter proposed a new collection date (${input.proposedCollectionDate?.trim()}) for ${existing.listing.name}.`,
-      CONFIRMED: `Your adoption collection for ${existing.listing.name} is confirmed.`,
+      IN_REVIEW: `Your adoption application for ${lockedListing.name} is now under review.`,
+      APPROVED: `Congratulations! Your adoption application for ${lockedListing.name} was approved.`,
+      DECLINED: `Your adoption application for ${lockedListing.name} was declined.`,
+      RESCHEDULE_PROPOSED: `Shelter proposed a new collection date (${input.proposedCollectionDate?.trim()}) for ${lockedListing.name}.`,
+      CONFIRMED: `Your adoption collection for ${lockedListing.name} is confirmed.`,
     };
 
     await createNotification(
       {
         userId: existing.applicantId,
         type: 'ADOPTION_STATUS',
-        title: `Adoption update: ${existing.listing.name}`,
-        message: statusMessageMap[input.status] ?? `Status updated to ${input.status}.`,
+        title: `Adoption update: ${lockedListing.name}`,
+        message:
+          statusMessageMap[input.status] ?? `Status updated to ${input.status}.`,
         link: '/owner/adoption-requests',
       },
       tx
     );
 
-    return app;
+    return { updated: app, listing: lockedListing };
   });
 
-  return formatApplication({ ...updated, listing: existing.listing });
+  return formatApplication({ ...updated, listing });
 }
 
 export async function respondToAdoptionApplication(
@@ -507,7 +654,10 @@ export async function respondToAdoptionApplication(
 
   if (action === 'CONFIRM') {
     if (existing.status !== 'RESCHEDULE_PROPOSED') {
-      throw new AppError(409, 'Only applications with a proposed reschedule can be confirmed');
+      throw new AppError(
+        409,
+        'Only applications with a proposed reschedule can be confirmed'
+      );
     }
 
     const updated = await db.transaction(async (tx) => {
@@ -515,7 +665,8 @@ export async function respondToAdoptionApplication(
         .where((a) => a.id.eq(applicationId))
         .updateFirst({
           status: 'CONFIRMED',
-          collectionDate: existing.proposedCollectionDate ?? existing.collectionDate,
+          collectionDate:
+            existing.proposedCollectionDate ?? existing.collectionDate,
           proposedCollectionDate: null,
         });
 
@@ -538,7 +689,10 @@ export async function respondToAdoptionApplication(
 
   if (action === 'CANCEL') {
     if (['APPROVED', 'DECLINED', 'CANCELLED'].includes(existing.status)) {
-      throw new AppError(409, `Cannot cancel an application with status ${existing.status}`);
+      throw new AppError(
+        409,
+        `Cannot cancel an application with status ${existing.status}`
+      );
     }
 
     const updated = await db.orm.public.AdoptionApplication

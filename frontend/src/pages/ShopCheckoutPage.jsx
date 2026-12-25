@@ -57,6 +57,7 @@ export function ShopCheckoutPage() {
     }
 
     setSubmitting(true);
+    let createdOrder = null;
     try {
       const orderRes = await ordersApi.create({
         customerName: form.name,
@@ -67,7 +68,8 @@ export function ShopCheckoutPage() {
         notes: form.notes,
       });
 
-      let order = orderRes.order;
+      createdOrder = orderRes.order;
+      let order = createdOrder;
       let payment = null;
 
       if (
@@ -87,7 +89,15 @@ export function ShopCheckoutPage() {
 
       setResult({ order, payment });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Checkout failed");
+      const message = err instanceof Error ? err.message : "Checkout failed";
+      if (createdOrder) {
+        // Order committed and cart cleared; show order with retry option instead of stale cart
+        setResult({
+          order: createdOrder,
+          payment: { status: "FAILED", transactionRef: "PENDING-RETRY" },
+        });
+      }
+      setError(message);
     } finally {
       setSubmitting(false);
     }
@@ -98,10 +108,12 @@ export function ShopCheckoutPage() {
     setError("");
     setSubmitting(true);
     try {
+      const retryMethod =
+        form.paymentMethod === "MOCK_WALLET" ? "MOCK_WALLET" : "MOCK_CARD";
       const payRes = await paymentsApi.processMock({
         orderId: result.order.id,
-        method: "MOCK_CARD",
-        cardLast4: "4242",
+        method: retryMethod,
+        cardLast4: retryMethod === "MOCK_CARD" ? "4242" : undefined,
         simulateOutcome: "SUCCESS",
       });
       setResult({ order: payRes.order, payment: payRes.payment });

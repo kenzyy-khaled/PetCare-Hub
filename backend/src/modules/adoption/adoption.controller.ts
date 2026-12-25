@@ -7,7 +7,8 @@ import {
   getAdoptionListingById,
   getAllAdoptionApplications,
   getMyAdoptionApplications,
-  listAdoptionListings,
+  listPublicAdoptionListings,
+  listShelterAdoptionListings,
   respondToAdoptionApplication,
   submitAdoptionApplication,
   updateAdoptionApplicationStatus,
@@ -19,9 +20,8 @@ export async function listListingsController(req: Request, res: Response) {
     const species = typeof req.query.species === 'string' ? req.query.species : undefined;
     const search = typeof req.query.search === 'string' ? req.query.search : undefined;
     const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-    const includeAll = req.query.includeAll === 'true';
 
-    const listings = await listAdoptionListings({ species, search, status, includeAll });
+    const listings = await listPublicAdoptionListings({ species, search, status });
 
     return res.status(200).json({
       message: 'Adoption listings retrieved successfully',
@@ -30,6 +30,23 @@ export async function listListingsController(req: Request, res: Response) {
     });
   } catch (error) {
     return handleRouteError(res, error, 'Failed to retrieve adoption listings', 'List adoption listings error:');
+  }
+}
+
+export async function listShelterListingsController(req: Request, res: Response) {
+  try {
+    const user = (req as AuthRequest).user;
+    if (!user) return res.status(401).json({ message: 'Authentication required' });
+
+    const listings = await listShelterAdoptionListings(user.userId, user.role);
+
+    return res.status(200).json({
+      message: 'Shelter adoption listings retrieved successfully',
+      count: listings.length,
+      listings,
+    });
+  } catch (error) {
+    return handleRouteError(res, error, 'Failed to retrieve shelter listings', 'List shelter listings error:');
   }
 }
 
@@ -136,13 +153,19 @@ export async function getMyApplicationsController(req: Request, res: Response) {
 
 export async function listAllApplicationsController(req: Request, res: Response) {
   try {
+    const user = (req as AuthRequest).user;
+    if (!user) return res.status(401).json({ message: 'Authentication required' });
+
     const status = typeof req.query.status === 'string' ? req.query.status : undefined;
     const listingId =
       req.query.listingId !== undefined
         ? parsePositiveInt(req.query.listingId, 'listing ID')
         : undefined;
 
-    const applications = await getAllAdoptionApplications({ status, listingId });
+    const applications = await getAllAdoptionApplications(user.userId, user.role, {
+      status,
+      listingId,
+    });
 
     return res.status(200).json({
       message: 'Adoption applications retrieved successfully',
@@ -160,11 +183,16 @@ export async function updateApplicationStatusController(req: Request, res: Respo
     if (!user) return res.status(401).json({ message: 'Authentication required' });
 
     const applicationId = parsePositiveInt(req.params.id, 'application ID');
-    const application = await updateAdoptionApplicationStatus(applicationId, user.userId, {
-      status: req.body.status,
-      reviewNotes: req.body.reviewNotes,
-      proposedCollectionDate: req.body.proposedCollectionDate,
-    });
+    const application = await updateAdoptionApplicationStatus(
+      applicationId,
+      user.userId,
+      user.role,
+      {
+        status: req.body.status,
+        reviewNotes: req.body.reviewNotes,
+        proposedCollectionDate: req.body.proposedCollectionDate,
+      }
+    );
 
     return res.status(200).json({
       message: 'Adoption application status updated successfully',
@@ -181,7 +209,10 @@ export async function respondToApplicationController(req: Request, res: Response
     if (!user) return res.status(401).json({ message: 'Authentication required' });
 
     const applicationId = parsePositiveInt(req.params.id, 'application ID');
-    const action = req.body.action === 'CANCEL' ? 'CANCEL' : 'CONFIRM';
+    const action = req.body.action;
+    if (action !== 'CONFIRM' && action !== 'CANCEL') {
+      return res.status(400).json({ message: 'Action must be CONFIRM or CANCEL' });
+    }
     const application = await respondToAdoptionApplication(applicationId, user.userId, action);
 
     return res.status(200).json({

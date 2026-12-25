@@ -25,13 +25,15 @@ const VALID_PAYMENT_METHODS: PaymentMethodValue[] = [
   'MOCK_WALLET',
 ];
 
-const VALID_SHOP_STATUS_UPDATES: OrderStatusValue[] = [
-  'PROCESSING',
-  'READY_TO_SHIP',
-  'SHIPPED',
-  'DELIVERED',
-  'CANCELLED',
-];
+const ORDER_STATUS_TRANSITIONS: Record<OrderStatusValue, OrderStatusValue[]> = {
+  PENDING: ['PROCESSING', 'CANCELLED'],
+  PAID: ['PROCESSING', 'READY_TO_SHIP', 'CANCELLED'],
+  PROCESSING: ['READY_TO_SHIP', 'SHIPPED', 'CANCELLED'],
+  READY_TO_SHIP: ['SHIPPED', 'DELIVERED', 'CANCELLED'],
+  SHIPPED: ['DELIVERED'],
+  DELIVERED: [],
+  CANCELLED: [],
+};
 
 export function formatOrder<
   T extends {
@@ -92,8 +94,10 @@ export async function createOrderFromCart(
   }
 
   const createdOrder = await db.transaction(async (tx) => {
+    // Lock the user's cart row to prevent concurrent double-checkout races
     const cart = await tx.orm.public.ShoppingCart
       .where((c) => c.userId.eq(customerId))
+      .forUpdate()
       .first();
 
     if (!cart) {
@@ -307,11 +311,20 @@ export async function getOrderById(
       .where((s) => s.ownerId.eq(actorId))
       .all();
     const ownedShopIds = new Set(shops.map((s) => s.id));
-    const hasShopItem = order.items.some(
+    const ownedItems = order.items.filter(
       (item) => item.shopId !== null && ownedShopIds.has(item.shopId)
     );
-    if (hasShopItem) {
-      return formatOrder(order);
+    if (ownedItems.length > 0) {
+      const shopSubtotal = ownedItems.reduce(
+        (sum, item) => sum + toMoneyNumber(item.subtotal),
+        0
+      );
+      return formatOrder({
+        ...order,
+        totalAmount: toMoneyString(shopSubtotal),
+        items: ownedItems,
+        payments: [],
+      });
     }
   }
 
@@ -450,7 +463,23 @@ export async function getShopIncomingOrders(
     .orderBy((o) => o.createdAt.desc())
     .all();
 
-  const formatted = orders.map((o) => formatOrder(o));
+  const ownedShopSet = new Set(shopIds);
+  const formatted = orders.map((o) => {
+    const shopItems = o.items.filter(
+      (item) => item.shopId !== null && ownedShopSet.has(item.shopId)
+    );
+    const shopSubtotal = shopItems.reduce(
+      (sum, item) => sum + toMoneyNumber(item.subtotal),
+      0
+    );
+    return formatOrder({
+      ...o,
+      totalAmount: toMoneyString(shopSubtotal),
+      items: shopItems,
+      payments: [],
+    });
+  });
+
   const totalRevenue = formatted
     .filter((o) => o.status !== 'CANCELLED')
     .reduce((sum, o) => sum + o.totalAmount, 0);
@@ -467,7 +496,11 @@ export async function updateOrderStatus(
   actorRole: string,
   status: OrderStatusValue
 ) {
-  if (!VALID_SHOP_STATUS_UPDATES.includes(status)) {
+  if (
+    !['PROCESSING', 'READY_TO_SHIP', 'SHIPPED', 'DELIVERED', 'CANCELLED'].includes(
+      status
+    )
+  ) {
     throw new AppError(400, 'Invalid target order status');
   }
 
@@ -490,20 +523,35 @@ export async function updateOrderStatus(
         .where((s) => s.ownerId.eq(actorId))
         .all();
       const ownedShopIds = new Set(shops.map((s) => s.id));
-      const ownsOrderItem = items.some(
-        (item) => item.shopId !== null && ownedShopIds.has(item.shopId)
-      );
-      if (!ownsOrderItem) {
-        throw new AppError(403, 'You do not have permission to update this order');
+      const ownsAllOrderItems =
+        items.length > 0 &&
+        items.every(
+          (item) => item.shopId !== null && ownedShopIds.has(item.shopId)
+        );
+      if (!ownsAllOrderItems) {
+        throw new AppError(
+          403,
+          'You can only update orders belonging exclusively to your own pet shop'
+        );
       }
     }
 
-    if (order.status === 'CANCELLED' && status !== 'CANCELLED') {
-      throw new AppError(409, 'Cannot change status of a cancelled order');
+    const allowedNext =
+      ORDER_STATUS_TRANSITIONS[order.status as OrderStatusValue] ?? [];
+    if (!allowedNext.includes(status)) {
+      throw new AppError(
+        409,
+        `Invalid order status transition from ${order.status} to ${status}`
+      );
     }
 
-    if (status === 'CANCELLED' && order.status !== 'CANCELLED') {
+    if (status === 'CANCELLED') {
       await restoreOrderStock(tx, order.id);
+      // Mark any succeeded payment as refunded when cancelling a paid order
+      await tx.orm.public.Payment
+        .where((p) => p.orderId.eq(order.id))
+        .where({ status: 'SUCCEEDED' })
+        .updateAll({ status: 'REFUNDED' });
     }
 
     const saved = await tx.orm.public.Order

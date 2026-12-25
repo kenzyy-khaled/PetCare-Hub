@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { db } from '../../prisma/db.js';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -8,7 +9,7 @@ export interface AuthRequest extends Request {
   };
 }
 
-export function authenticateToken(
+export async function authenticateToken(
   req: AuthRequest,
   res: Response,
   next: NextFunction
@@ -33,20 +34,46 @@ export function authenticateToken(
     });
   }
 
+  let decoded: { userId: number; role: string };
   try {
-    const decoded = jwt.verify(token, secret) as {
+    decoded = jwt.verify(token, secret) as {
       userId: number;
       role: string;
     };
-
-    req.user = decoded;
-    next();
   } catch {
     return res.status(403).json({
       message: 'Invalid or expired token',
     });
   }
+
+  try {
+    const dbUser = await db.orm.public.User
+      .where((u) => u.id.eq(decoded.userId))
+      .select('id', 'role', 'status')
+      .first();
+
+    if (!dbUser) {
+      return res.status(401).json({
+        message: 'Account no longer exists',
+      });
+    }
+
+    if (dbUser.status !== 'ACTIVE') {
+      return res.status(403).json({
+        message: 'Account is suspended',
+      });
+    }
+
+    req.user = { userId: dbUser.id, role: dbUser.role };
+    next();
+  } catch (error) {
+    console.error('Auth verification DB lookup error:', error);
+    return res.status(500).json({
+      message: 'Authentication check failed',
+    });
+  }
 }
+
 export function authorizeRoles(...allowedRoles: string[]) {
   return (req: AuthRequest, res: Response, next: NextFunction) => {
     if (!req.user) {

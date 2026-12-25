@@ -7,6 +7,7 @@ import {
   getMyApplicationsController,
   listAllApplicationsController,
   listListingsController,
+  listShelterListingsController,
   respondToApplicationController,
   submitApplicationController,
   updateApplicationStatusController,
@@ -17,6 +18,12 @@ const router = Router();
 
 // Adoption listings
 router.get('/listings', listListingsController);
+router.get(
+  '/shelter/listings',
+  authenticateToken,
+  authorizeRoles('SHELTER_STAFF', 'ADMINISTRATOR'),
+  listShelterListingsController
+);
 router.get('/listings/:id', getListingByIdController);
 router.post(
   '/listings',

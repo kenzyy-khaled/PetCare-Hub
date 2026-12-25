@@ -201,7 +201,7 @@ export async function refundMockPayment(paymentId: number) {
       .updateFirst({ status: 'REFUNDED' });
 
     let updatedOrder = order;
-    if (order.status !== 'CANCELLED') {
+    if (order.status !== 'CANCELLED' && order.status !== 'DELIVERED') {
       await restoreOrderStock(tx, order.id);
       updatedOrder = (await tx.orm.public.Order
         .where((o) => o.id.eq(order.id))

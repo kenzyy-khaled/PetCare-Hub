@@ -100,10 +100,10 @@ export const adoptionApi = {
     if (params.species && params.species !== "All") qs.set("species", params.species);
     if (params.search) qs.set("search", params.search);
     if (params.status) qs.set("status", params.status);
-    if (params.includeAll) qs.set("includeAll", "true");
     const query = qs.toString();
     return apiRequest(`/adoption/listings${query ? `?${query}` : ""}`);
   },
+  listShelterListings: () => apiRequest("/adoption/shelter/listings"),
   createListing: (payload) =>
     apiRequest("/adoption/listings", { method: "POST", body: payload }),
   updateListing: (id, payload) =>

@@ -100,7 +100,7 @@ export function ShelterAnimalsPage() {
 
   const loadListings = useCallback(async () => {
     try {
-      const data = await adoptionApi.listListings({ includeAll: true });
+      const data = await adoptionApi.listShelterListings();
       setListings(data.listings || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load listings");

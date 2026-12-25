@@ -174,6 +174,7 @@ export function AuthProvider({ children }) {
         sessionStorage.removeItem("petcare-pending-service");
         sessionStorage.removeItem("petcare-pending-service-date");
         sessionStorage.removeItem("petcare-pending-product");
+        sessionStorage.removeItem("petcare-pending-product-id");
         setUser(null);
       },
     }),

@@ -416,7 +416,7 @@ export function ShelterDashboard() {
 
   useEffect(() => {
     Promise.all([
-      adoptionApi.listListings({ includeAll: true }).catch(() => ({ listings: [] })),
+      adoptionApi.listShelterListings().catch(() => ({ listings: [] })),
       adoptionApi.listAllApplications().catch(() => ({ applications: [] })),
     ]).then(([lData, aData]) => {
       setListings(lData.listings || []);

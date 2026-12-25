@@ -120,7 +120,7 @@ export async function getProductById(productId: number) {
     .include('shop', (s) => s.select('id', 'name', 'city', 'phone'))
     .first();
 
-  if (!product) {
+  if (!product || !product.isActive || !product.isApproved) {
     throw new AppError(404, 'Product not found');
   }
 
@@ -322,39 +322,51 @@ export async function adjustProductStock(
   actorRole: string,
   input: { delta?: number; stock?: number }
 ) {
-  const existing = await db.orm.public.Product
-    .where((p) => p.id.eq(productId))
-    .include('shop')
-    .first();
+  const updated = await db.transaction(async (tx) => {
+    const locked = await tx.orm.public.Product
+      .where((p) => p.id.eq(productId))
+      .forUpdate()
+      .first();
 
-  if (!existing) {
-    throw new AppError(404, 'Product not found');
-  }
-
-  if (existing.shop.ownerId !== actorId && actorRole !== 'ADMINISTRATOR') {
-    throw new AppError(403, 'You can only adjust stock for products in your own pet shop');
-  }
-
-  let nextStock: number;
-  if (input.stock !== undefined) {
-    nextStock = parseNonNegativeInt(input.stock, 'stock');
-  } else if (input.delta !== undefined) {
-    const delta = Number(input.delta);
-    if (!Number.isInteger(delta)) {
-      throw new AppError(400, 'delta must be an integer');
+    if (!locked) {
+      throw new AppError(404, 'Product not found');
     }
-    nextStock = Math.max(0, existing.stock + delta);
-  } else {
-    throw new AppError(400, 'Provide either stock or delta');
-  }
 
-  const updated = await db.orm.public.Product
-    .where((p) => and(p.id.eq(productId), p.shopId.eq(existing.shopId)))
-    .updateFirst({ stock: nextStock });
+    const shop = await tx.orm.public.PetShop
+      .where((s) => s.id.eq(locked.shopId))
+      .first();
 
-  if (!updated) {
-    throw new AppError(404, 'Product not found');
-  }
+    if (!shop || (shop.ownerId !== actorId && actorRole !== 'ADMINISTRATOR')) {
+      throw new AppError(
+        403,
+        'You can only adjust stock for products in your own pet shop'
+      );
+    }
+
+    let nextStock: number;
+    if (input.stock !== undefined) {
+      nextStock = parseNonNegativeInt(input.stock, 'stock');
+    } else if (input.delta !== undefined) {
+      if (typeof input.delta !== 'number' || !Number.isInteger(input.delta)) {
+        throw new AppError(400, 'delta must be an integer');
+      }
+      nextStock = Math.max(0, locked.stock + input.delta);
+      if (nextStock > 2147483647) {
+        throw new AppError(400, 'Stock exceeds maximum limit');
+      }
+    } else {
+      throw new AppError(400, 'Provide either stock or delta');
+    }
+
+    const saved = await tx.orm.public.Product
+      .where((p) => and(p.id.eq(productId), p.shopId.eq(locked.shopId)))
+      .updateFirst({ stock: nextStock });
+
+    if (!saved) {
+      throw new AppError(404, 'Product not found');
+    }
+    return saved;
+  });
 
   return formatProduct(updated);
 }
