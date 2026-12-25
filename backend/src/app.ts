@@ -8,6 +8,10 @@ import petsRoutes from './modules/pets/pets.routes.js';
 import medicalRecordsRoutes from './modules/medical-records/medical-records.routes.js';
 import notificationsRoutes from './modules/notifications/notifications.routes.js';
 import adoptionRoutes from './modules/adoption/adoption.routes.js';
+import marketplaceRoutes from './modules/marketplace/marketplace.routes.js';
+import cartRoutes from './modules/cart/cart.routes.js';
+import ordersRoutes from './modules/orders/orders.routes.js';
+import paymentsRoutes from './modules/payments/payments.routes.js';
 
 import {
   authenticateToken,
@@ -30,6 +34,10 @@ export function createApp() {
   app.use('/api/medical-records', medicalRecordsRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/adoption', adoptionRoutes);
+  app.use('/api/marketplace', marketplaceRoutes);
+  app.use('/api/cart', cartRoutes);
+  app.use('/api/orders', ordersRoutes);
+  app.use('/api/payments', paymentsRoutes);
 
   // Protected route: any authenticated user
   app.get('/api/protected', authenticateToken, (req, res) => {
