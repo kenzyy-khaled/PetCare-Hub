@@ -1,30 +1,30 @@
 import { Link } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { readOwnerPets } from "./OwnerPetsPage.jsx";
-import { useState } from "react";
 import { DashboardLayout } from "../components/layout/DashboardLayout.jsx";
+import {
+  adminApi,
+  adoptionApi,
+  formatEnumLabel,
+  marketplaceApi,
+  ordersApi,
+  paymentsApi,
+  petsApi,
+} from "../services/api.js";
 import {
   CalendarCheck,
   ClipboardList,
   Users,
   PawPrint,
-  Heart,
-  FileHeart,
-  Syringe,
-  CalendarPlus,
   HeartHandshake,
   Package,
   ShoppingBag,
   DollarSign,
-  ShieldCheck,
   Activity,
-  Stethoscope,
-  Scissors,
-  Dog,
-  Cat,
-  Clock,
   Wallet,
 } from "lucide-react";
+
 function Stats({ items }) {
   return (
     <div className="stats">
@@ -38,12 +38,13 @@ function Stats({ items }) {
     </div>
   );
 }
+
 function Rows({ title, items }) {
   return (
     <section className="panel">
       <h2>{title}</h2>
-      {items.map(([name, meta, status]) => (
-        <div className="list-row" key={name}>
+      {items.map(([name, meta, status], idx) => (
+        <div className="list-row" key={`${name}-${idx}`}>
           <div>
             <b>{name}</b>
             <div className="muted">{meta}</div>
@@ -54,23 +55,84 @@ function Rows({ title, items }) {
     </section>
   );
 }
+
 export function OwnerDashboard() {
   const { user } = useAuth();
   const [pets, setPets] = useState(() => readOwnerPets(user?.email));
+  const [orders, setOrders] = useState([]);
+  const [adoptionApps, setAdoptionApps] = useState([]);
+  const [actionMsg, setActionMsg] = useState("");
+  const [error, setError] = useState("");
+
+  const loadLive = useCallback(async () => {
+    if (!user?.token) return;
+    try {
+      const [ordersData, appsData, apiPets] = await Promise.all([
+        ordersApi.listMine().catch(() => ({ orders: [] })),
+        adoptionApi.listMyApplications().catch(() => ({ applications: [] })),
+        petsApi.listMine().catch(() => ({ pets: [] })),
+      ]);
+      setOrders(ordersData.orders || []);
+      setAdoptionApps(appsData.applications || []);
+      if (apiPets.pets?.length) {
+        setPets(
+          apiPets.pets.map((p) => ({
+            ...p,
+            image:
+              p.imageUrl ||
+              "https://images.unsplash.com/photo-1552053831-71594a27632d?w=180&q=80",
+          }))
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }, [user?.token]);
+
+  useEffect(() => {
+    loadLive();
+  }, [loadLive]);
+
   let vetAppts = [],
-    serviceBookings = [],
-    orders = [];
+    serviceBookings = [];
   try {
     vetAppts = JSON.parse(
-      localStorage.getItem("petcare-vet-appointments") || "[]",
+      localStorage.getItem("petcare-vet-appointments") || "[]"
     ).filter((a) => a.ownerEmail === user?.email);
     serviceBookings = JSON.parse(
-      localStorage.getItem("petcare-service-bookings") || "[]",
+      localStorage.getItem("petcare-service-bookings") || "[]"
     ).filter((a) => a.ownerEmail === user?.email);
-    orders = JSON.parse(
-      localStorage.getItem("petcare-demo-orders") || "[]",
-    ).filter((a) => a.customerEmail === user?.email);
   } catch {}
+
+  async function handleCancelOrder(orderId) {
+    setError("");
+    setActionMsg("");
+    try {
+      await ordersApi.cancel(orderId);
+      setActionMsg("Order cancelled and inventory restored.");
+      await loadLive();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not cancel order");
+    }
+  }
+
+  async function handlePayOrder(orderId) {
+    setError("");
+    setActionMsg("");
+    try {
+      const res = await paymentsApi.processMock({
+        orderId,
+        method: "MOCK_CARD",
+        cardLast4: "4242",
+        simulateOutcome: "SUCCESS",
+      });
+      setActionMsg(`Mock payment succeeded (Ref: ${res.payment.transactionRef}).`);
+      await loadLive();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Payment failed");
+    }
+  }
+
   const appointmentRows = [
     ...vetAppts.map((a) => [
       `${a.pet} · ${a.reason}`,
@@ -78,16 +140,17 @@ export function OwnerDashboard() {
       a.status,
     ]),
     ...serviceBookings.map((a) => [a.service, `Requested ${a.date}`, a.status]),
+    ...adoptionApps.map((a) => [
+      `Adoption: ${a.listing?.name || "Companion"}`,
+      `Collection ${a.collectionDate}`,
+      formatEnumLabel(a.status),
+    ]),
   ];
-  const orderRows = orders.map((a) => [
-    `Order #${a.id}`,
-    `${a.items?.map((i) => i.name).join(", ") || "Pet essentials"} · EGP ${a.total}`,
-    a.status,
-  ]);
+
   return (
     <DashboardLayout
       title="Pet Owner Dashboard"
-      subtitle="Your pets, their care, appointments and shopping — all together."
+      subtitle="Your pets, adoption requests, appointments and live marketplace orders — all together."
     >
       <Stats
         items={[
@@ -98,13 +161,9 @@ export function OwnerDashboard() {
             tone: "bg-green",
           },
           {
-            Icon: CalendarCheck,
-            value: String(
-              vetAppts.filter(
-                (a) => !["Declined", "Cancelled"].includes(a.status),
-              ).length,
-            ),
-            label: "Appointments",
+            Icon: HeartHandshake,
+            value: String(adoptionApps.length),
+            label: "Adoption requests",
             tone: "bg-purple",
           },
           {
@@ -115,6 +174,8 @@ export function OwnerDashboard() {
           },
         ]}
       />
+      {actionMsg && <p className="notice">{actionMsg}</p>}
+      {error && <p className="form-error">{error}</p>}
       <div className="owner-pet-heading">
         <h2>My pets</h2>
         <Link className="btn btn-small" to="/owner/pets">
@@ -164,37 +225,70 @@ export function OwnerDashboard() {
       </div>
       <div className="split">
         <Rows
-          title="Appointments & services"
+          title="Appointments & adoption updates"
           items={
             appointmentRows.length
               ? appointmentRows
               : [
                   [
-                    "No appointments yet",
-                    "Choose an open clinic hour to book a visit",
-                    "Ready to book",
+                    "No requests yet",
+                    "Book a vet visit or apply for adoption to see updates here",
+                    "Ready",
                   ],
                 ]
           }
         />
-        <Rows
-          title="Recent purchase history"
-          items={
-            orderRows.length
-              ? orderRows
-              : [
-                  [
-                    "No orders yet",
-                    "Your completed checkouts will appear here",
-                    "Ready to shop",
-                  ],
-                ]
-          }
-        />
+        <section className="panel">
+          <h2>Recent purchase history</h2>
+          {orders.length ? (
+            orders.map((o) => (
+              <div className="list-row" key={o.id}>
+                <div>
+                  <b>{o.orderNumber}</b>
+                  <div className="muted">
+                    {o.items?.map((i) => `${i.productName} ×${i.quantity}`).join(", ") ||
+                      "Pet essentials"}{" "}
+                    · EGP {Number(o.totalAmount).toLocaleString("en-EG")}
+                  </div>
+                </div>
+                <div className="workspace-actions">
+                  <span className="pill">{formatEnumLabel(o.status)}</span>
+                  {o.status === "PENDING" && (
+                    <>
+                      <button
+                        className="btn btn-small"
+                        onClick={() => handlePayOrder(o.id)}
+                      >
+                        Pay now
+                      </button>
+                      <button
+                        className="btn btn-small btn-soft"
+                        onClick={() => handleCancelOrder(o.id)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="list-row">
+              <div>
+                <b>No orders yet</b>
+                <div className="muted">
+                  Your completed checkouts will appear here
+                </div>
+              </div>
+              <span className="pill">Ready to shop</span>
+            </div>
+          )}
+        </section>
       </div>
     </DashboardLayout>
   );
 }
+
 export function HealthcarePage() {
   const { user } = useAuth();
   const pets = readOwnerPets(user?.email);
@@ -231,10 +325,6 @@ export function HealthcarePage() {
                   <b>Medical notes:</b>{" "}
                   {p.medicalNotes || "No conditions recorded"}
                 </p>
-                <p className="muted">
-                  Vet visit history will appear here as you book and complete
-                  appointments.
-                </p>
               </div>
             </article>
           ))}
@@ -253,6 +343,7 @@ export function HealthcarePage() {
     </DashboardLayout>
   );
 }
+
 export function VetDashboard() {
   return (
     <DashboardLayout
@@ -283,7 +374,7 @@ export function VetDashboard() {
       />
       <div className="workspace-shortcuts">
         <Link className="btn btn-small" to="/veterinarian/appointments">
-          Manage availability & requests →
+          Manage availability &amp; requests →
         </Link>
         <Link className="btn btn-small" to="/veterinarian/patients">
           Open patient histories →
@@ -318,37 +409,56 @@ export function VetDashboard() {
     </DashboardLayout>
   );
 }
+
 export function ShelterDashboard() {
+  const [listings, setListings] = useState([]);
+  const [applications, setApplications] = useState([]);
+
+  useEffect(() => {
+    Promise.all([
+      adoptionApi.listListings({ includeAll: true }).catch(() => ({ listings: [] })),
+      adoptionApi.listAllApplications().catch(() => ({ applications: [] })),
+    ]).then(([lData, aData]) => {
+      setListings(lData.listings || []);
+      setApplications(aData.applications || []);
+    });
+  }, []);
+
+  const pendingApps = applications.filter((a) =>
+    ["SUBMITTED", "IN_REVIEW"].includes(a.status)
+  );
+  const availableListings = listings.filter((l) => l.status === "AVAILABLE");
+
   return (
     <DashboardLayout
       title="Shelter Staff Dashboard"
-      subtitle="Manage friendly animals and review adoption applications."
+      subtitle="Manage adoptable animals and review incoming adoption applications live."
     >
       <Stats
         items={[
           {
             Icon: PawPrint,
-            value: "28",
+            value: String(listings.length),
             label: "Animals listed",
             tone: "bg-green",
           },
           {
             Icon: HeartHandshake,
-            value: "7",
-            label: "New applications",
+            value: String(applications.length),
+            label: "Total applications",
             tone: "bg-purple",
           },
           {
             Icon: ClipboardList,
-            value: "4",
-            label: "Ready for review",
+            value: String(pendingApps.length),
+            label: "Awaiting review",
             tone: "bg-yellow",
           },
         ]}
       />
       <div className="workspace-shortcuts">
         <Link className="btn btn-small" to="/shelter/animals">
-          See animals & interest →
+          Manage adoption listings →
         </Link>
         <Link className="btn btn-small" to="/shelter/applications">
           Review applications →
@@ -357,89 +467,168 @@ export function ShelterDashboard() {
       <div className="split">
         <Rows
           title="Recent adoption applications"
-          items={[
-            ["Sara Mahmoud", "Interested in Pancho · Today", "New"],
-            [
-              "Youssef Khaled",
-              "Interested in Maple the Rabbit · Yesterday",
-              "Review",
-            ],
-            [
-              "Nour Ali",
-              "Interested in Coco the Guinea Pig · Yesterday",
-              "Approved",
-            ],
-          ]}
+          items={
+            applications.length
+              ? applications.slice(0, 6).map((a) => [
+                  a.fullName,
+                  `Interested in ${a.listing?.name || "Animal"} · Collection ${a.collectionDate}`,
+                  formatEnumLabel(a.status),
+                ])
+              : [["No applications yet", "Submitted requests appear here live", "Waiting"]]
+          }
         />
         <Rows
-          title="Animal care checks"
-          items={[
-            ["Maple · Rabbit", "Daily wellness check", "Due"],
-            ["Coco · Guinea Pig", "Habitat cleaning", "Complete"],
-            ["Sunny · Budgie", "Health observation", "Complete"],
-          ]}
+          title="Available animals overview"
+          items={
+            availableListings.length
+              ? availableListings.slice(0, 6).map((l) => [
+                  `${l.name} · ${l.species}`,
+                  `${l.breed} · ${l.healthStatus}`,
+                  `${l.applicationsCount || 0} requests`,
+                ])
+              : [["No available animals", "Add an adoption listing to get started", "Empty"]]
+          }
         />
       </div>
     </DashboardLayout>
   );
 }
+
 export function ShopDashboard() {
+  const [inventory, setInventory] = useState({ products: [], lowStockCount: 0 });
+  const [ordersData, setOrdersData] = useState({ orders: [], totalRevenue: 0 });
+  const [statusMsg, setStatusMsg] = useState("");
+  const [error, setError] = useState("");
+
+  const loadShop = useCallback(async () => {
+    const [inv, ord] = await Promise.all([
+      marketplaceApi.getShopInventory().catch(() => ({ products: [], lowStockCount: 0 })),
+      ordersApi.listShopIncoming().catch(() => ({ orders: [], totalRevenue: 0 })),
+    ]);
+    setInventory(inv);
+    setOrdersData(ord);
+  }, []);
+
+  useEffect(() => {
+    loadShop();
+  }, [loadShop]);
+
+  async function changeOrderStatus(orderId, status) {
+    setError("");
+    setStatusMsg("");
+    try {
+      await ordersApi.updateStatus(orderId, status);
+      setStatusMsg(`Order status updated to ${formatEnumLabel(status)}.`);
+      await loadShop();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update order");
+    }
+  }
+
+  const lowStockItems = (inventory.products || []).filter((p) => p.stock < 10);
+
   return (
     <DashboardLayout
       title="Pet Shop Dashboard"
-      subtitle="Manage products, inventory and customer orders."
+      subtitle="Manage products, inventory alerts and live customer orders."
     >
       <Stats
         items={[
           {
             Icon: Package,
-            value: "58",
+            value: String((inventory.products || []).length),
             label: "Active products",
             tone: "bg-green",
           },
           {
             Icon: ShoppingBag,
-            value: "12",
-            label: "New orders",
+            value: String((ordersData.orders || []).length),
+            label: "Customer orders",
             tone: "bg-purple",
           },
           {
             Icon: DollarSign,
-            value: "EGP 62,000",
-            label: "Demo sales this month",
+            value: `EGP ${Number(ordersData.totalRevenue || 0).toLocaleString("en-EG")}`,
+            label: "Live shop revenue",
             tone: "bg-yellow",
           },
         ]}
       />
+      {statusMsg && <p className="notice">{statusMsg}</p>}
+      {error && <p className="form-error">{error}</p>}
       <div className="workspace-shortcuts">
         <Link className="btn btn-small" to="/shop/products">
-          Manage inventory →
+          Manage products &amp; stock →
         </Link>
         <Link className="btn btn-small" to="/shop/bestsellers">
           See best sellers →
         </Link>
       </div>
       <div className="split">
+        <section className="panel">
+          <h2>Incoming customer orders</h2>
+          {(ordersData.orders || []).length ? (
+            ordersData.orders.slice(0, 8).map((o) => (
+              <div className="list-row" key={o.id}>
+                <div>
+                  <b>
+                    {o.orderNumber} · {o.customerName}
+                  </b>
+                  <div className="muted">
+                    {o.items?.map((i) => `${i.productName} ×${i.quantity}`).join(", ")}{" "}
+                    · EGP {Number(o.totalAmount).toLocaleString("en-EG")}
+                  </div>
+                </div>
+                <div className="workspace-actions">
+                  <span className="pill">{formatEnumLabel(o.status)}</span>
+                  {o.status !== "CANCELLED" && o.status !== "DELIVERED" && (
+                    <select
+                      className="field compact-select"
+                      value={o.status}
+                      onChange={(e) => changeOrderStatus(o.id, e.target.value)}
+                    >
+                      <option value={o.status} disabled>
+                        Update status...
+                      </option>
+                      <option value="PROCESSING">Processing</option>
+                      <option value="READY_TO_SHIP">Ready to ship</option>
+                      <option value="SHIPPED">Shipped</option>
+                      <option value="DELIVERED">Delivered</option>
+                      <option value="CANCELLED">Cancel</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="list-row">
+              <div>
+                <b>No orders yet</b>
+                <div className="muted">
+                  Orders placed by pet owners in the marketplace appear here
+                </div>
+              </div>
+              <span className="pill">Live</span>
+            </div>
+          )}
+        </section>
         <Rows
-          title="Recent orders"
-          items={[
-            ["#PP-1042 · Mariam Ahmed", "Cozy Cloud Bed", "Processing"],
-            ["#PP-1041 · Karim Mostafa", "Daily Bites Food", "Ready to ship"],
-            ["#PP-1040 · Farida Adel", "Playtime Ball Set", "Delivered"],
-          ]}
-        />
-        <Rows
-          title="Inventory alerts"
-          items={[
-            ["Puppy training treats", "Dog treats · 4 left", "Low stock"],
-            ["Feather wand toy", "Cat toys · 7 left", "Low stock"],
-            ["Rabbit hay bundle", "Small pet · 18 left", "In stock"],
-          ]}
+          title="Inventory alerts (< 10 units)"
+          items={
+            lowStockItems.length
+              ? lowStockItems.map((p) => [
+                  p.name,
+                  `${p.category} · ${p.stock} left`,
+                  p.stock === 0 ? "Out of stock" : "Low stock",
+                ])
+              : [["All stocked!", "Every product has 10 or more units", "Healthy"]]
+          }
         />
       </div>
     </DashboardLayout>
   );
 }
+
 export function ProviderDashboard() {
   return (
     <DashboardLayout
@@ -496,58 +685,323 @@ export function ProviderDashboard() {
     </DashboardLayout>
   );
 }
+
+const ADMIN_ROLE_OPTIONS = [
+  "PET_OWNER",
+  "VETERINARIAN",
+  "SHELTER_STAFF",
+  "PET_SHOP_OWNER",
+  "SERVICE_PROVIDER",
+  "ADMINISTRATOR",
+];
+
 export function AdminDashboard() {
+  const { user: currentAdmin } = useAuth();
+  const [stats, setStats] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [moderation, setModeration] = useState({ listings: [], products: [], orders: [] });
+  const [userSearch, setUserSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("ALL");
+  const [broadcast, setBroadcast] = useState({
+    role: "PET_OWNER",
+    title: "",
+    message: "",
+  });
+  const [feedback, setFeedback] = useState("");
+  const [error, setError] = useState("");
+
+  const loadAdminData = useCallback(async () => {
+    try {
+      const [ov, usr, mod] = await Promise.all([
+        adminApi.getOverview(),
+        adminApi.listUsers({
+          role: roleFilter,
+          search: userSearch.trim() || undefined,
+        }),
+        adminApi.getModeration(),
+      ]);
+      setStats(ov.stats);
+      setUsers(usr.users || []);
+      setModeration(mod);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load admin data");
+    }
+  }, [roleFilter, userSearch]);
+
+  useEffect(() => {
+    loadAdminData();
+  }, [loadAdminData]);
+
+  async function toggleStatus(target) {
+    setError("");
+    setFeedback("");
+    const nextStatus = target.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+    try {
+      await adminApi.updateUserStatus(target.id, nextStatus);
+      setFeedback(`Updated ${target.name} to ${nextStatus}.`);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status");
+    }
+  }
+
+  async function changeRole(target, nextRole) {
+    setError("");
+    setFeedback("");
+    try {
+      await adminApi.updateUserRole(target.id, nextRole);
+      setFeedback(`Updated ${target.name}'s role to ${formatEnumLabel(nextRole)}.`);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update role");
+    }
+  }
+
+  async function moderateListing(id, status) {
+    setError("");
+    setFeedback("");
+    try {
+      await adminApi.moderateListing(id, status);
+      setFeedback(`Listing #${id} updated to ${status}.`);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Moderation failed");
+    }
+  }
+
+  async function moderateProduct(id, isApproved) {
+    setError("");
+    setFeedback("");
+    try {
+      await adminApi.moderateProduct(id, isApproved);
+      setFeedback(
+        `Product #${id} ${isApproved ? "approved for marketplace" : "hidden"}.`
+      );
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Moderation failed");
+    }
+  }
+
+  async function sendBroadcast(e) {
+    e.preventDefault();
+    setError("");
+    setFeedback("");
+    try {
+      const res = await adminApi.broadcastNotification({
+        role: broadcast.role === "ALL" ? undefined : broadcast.role,
+        title: broadcast.title,
+        message: broadcast.message,
+      });
+      setBroadcast({ role: "PET_OWNER", title: "", message: "" });
+      setFeedback(`Broadcast sent to ${res.sentCount} user(s).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Broadcast failed");
+    }
+  }
+
   return (
     <DashboardLayout
       title="Admin Dashboard"
-      subtitle="Your private platform administration workspace."
+      subtitle="Live platform overview, user & role control, moderation, and system broadcasts."
     >
       <Stats
         items={[
           {
             Icon: Users,
-            value: "248",
+            value: String(stats?.totalUsers ?? "..."),
             label: "Registered users",
             tone: "bg-green",
           },
           {
             Icon: PawPrint,
-            value: "96",
-            label: "Animals listed",
+            value: String(stats?.adoptionListings ?? "..."),
+            label: "Adoption listings",
             tone: "bg-purple",
           },
           {
             Icon: Activity,
-            value: "32",
-            label: "Pending reviews",
+            value: String(stats?.totalOrders ?? "..."),
+            label: `Orders · EGP ${Number(stats?.totalRevenue || 0).toLocaleString("en-EG")}`,
             tone: "bg-yellow",
           },
         ]}
       />
+      {feedback && <p className="notice">{feedback}</p>}
+      {error && <p className="form-error">{error}</p>}
+
+      <section className="panel" style={{ marginBottom: "22px" }}>
+        <div className="workspace-toolbar">
+          <h2>User &amp; Role Management ({users.length})</h2>
+          <div className="workspace-actions">
+            <input
+              className="field search"
+              placeholder="Search users by name or email..."
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+            />
+            <select
+              className="field filter-select"
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+            >
+              <option value="ALL">All roles</option>
+              {ADMIN_ROLE_OPTIONS.map((r) => (
+                <option key={r} value={r}>
+                  {formatEnumLabel(r)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {users.map((u) => {
+          const isSelf = u.id === currentAdmin?.id;
+          return (
+            <div className="list-row" key={u.id}>
+              <div>
+                <b>
+                  {u.name} {isSelf ? "(You)" : ""}
+                </b>
+                <div className="muted">
+                  {u.email} · {formatEnumLabel(u.role)}
+                </div>
+              </div>
+              <div className="workspace-actions">
+                <span className="pill">{formatEnumLabel(u.status)}</span>
+                <select
+                  className="field compact-select"
+                  value={u.role}
+                  disabled={isSelf}
+                  onChange={(e) => changeRole(u, e.target.value)}
+                >
+                  {ADMIN_ROLE_OPTIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {formatEnumLabel(r)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className={
+                    u.status === "ACTIVE"
+                      ? "btn btn-small btn-danger-soft"
+                      : "btn btn-small"
+                  }
+                  disabled={isSelf}
+                  onClick={() => toggleStatus(u)}
+                >
+                  {u.status === "ACTIVE" ? "Suspend" : "Activate"}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
       <div className="split">
-        <Rows
-          title="User management"
-          items={[
-            ["Pet Owners", "Manage owner accounts and access", "View users"],
-            ["Veterinarians", "Review professional profiles", "Review"],
-            ["Shelter Staff", "Manage shelter access", "View users"],
-            ["Pet Shop Owners", "Manage shop accounts", "View users"],
-            ["Service Providers", "Review service profiles", "Review"],
-          ]}
-        />
-        <Rows
-          title="Platform moderation"
-          items={[
-            [
-              "Adoption listings",
-              "Review submitted animal listings",
-              "Pending",
-            ],
-            ["Service providers", "Verify provider profiles", "Pending"],
-            ["Marketplace products", "Review product submissions", "Pending"],
-          ]}
-        />
+        <section className="panel">
+          <h2>Adoption Listings Moderation</h2>
+          {moderation.listings.slice(0, 8).map((l) => (
+            <div className="list-row" key={l.id}>
+              <div>
+                <b>{l.name}</b>
+                <div className="muted">
+                  {l.species} · {l.breed}
+                </div>
+              </div>
+              <div className="workspace-actions">
+                <span className="pill">{formatEnumLabel(l.status)}</span>
+                {l.status !== "AVAILABLE" && l.status !== "ADOPTED" && (
+                  <button
+                    className="btn btn-small"
+                    onClick={() => moderateListing(l.id, "AVAILABLE")}
+                  >
+                    Approve
+                  </button>
+                )}
+                {l.status === "AVAILABLE" && (
+                  <button
+                    className="btn btn-small btn-danger-soft"
+                    onClick={() => moderateListing(l.id, "REJECTED")}
+                  >
+                    Hide
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </section>
+
+        <section className="panel">
+          <h2>Marketplace Products Moderation</h2>
+          {moderation.products.slice(0, 8).map((p) => (
+            <div className="list-row" key={p.id}>
+              <div>
+                <b>{p.name}</b>
+                <div className="muted">
+                  {p.category} · EGP {Number(p.price).toLocaleString("en-EG")} ·{" "}
+                  {p.stock} in stock
+                </div>
+              </div>
+              <div className="workspace-actions">
+                <span className="pill">
+                  {p.isApproved ? "Approved" : "Hidden"}
+                </span>
+                <button
+                  className={
+                    p.isApproved
+                      ? "btn btn-small btn-danger-soft"
+                      : "btn btn-small"
+                  }
+                  onClick={() => moderateProduct(p.id, !p.isApproved)}
+                >
+                  {p.isApproved ? "Hide" : "Approve"}
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
       </div>
+
+      <section className="panel" style={{ marginTop: "22px" }}>
+        <h2>Send System Announcement (Notifications)</h2>
+        <form className="inline-panel-form" onSubmit={sendBroadcast}>
+          <select
+            className="field"
+            value={broadcast.role}
+            onChange={(e) =>
+              setBroadcast((b) => ({ ...b, role: e.target.value }))
+            }
+          >
+            <option value="ALL">All users</option>
+            {ADMIN_ROLE_OPTIONS.map((r) => (
+              <option key={r} value={r}>
+                {formatEnumLabel(r)}
+              </option>
+            ))}
+          </select>
+          <input
+            className="field"
+            required
+            placeholder="Announcement title..."
+            value={broadcast.title}
+            onChange={(e) =>
+              setBroadcast((b) => ({ ...b, title: e.target.value }))
+            }
+          />
+          <input
+            className="field"
+            required
+            placeholder="Message body..."
+            value={broadcast.message}
+            onChange={(e) =>
+              setBroadcast((b) => ({ ...b, message: e.target.value }))
+            }
+          />
+          <button className="btn btn-dark" type="submit">
+            Send notice
+          </button>
+        </form>
+      </section>
     </DashboardLayout>
   );
 }

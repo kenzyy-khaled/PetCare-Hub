@@ -1,7 +1,12 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { readOwnerPets } from "./OwnerPetsPage.jsx";
 import { DashboardLayout } from "../components/layout/DashboardLayout.jsx";
+import {
+  adoptionApi,
+  formatEnumLabel,
+  marketplaceApi,
+} from "../services/api.js";
 
 const petPhotos = {
   Pancho:
@@ -9,74 +14,12 @@ const petPhotos = {
   "Ms. Milly":
     "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=180&q=80",
   Ringo: "https://images.unsplash.com/photo-1552053831-71594a27632d?w=180&q=80",
-  "William III":
-    "https://images.unsplash.com/photo-1551717743-49959800b1f6?w=180&q=80",
-  Axel: "https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=180&q=80",
-  "Queen Sofia":
-    "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=180&q=80",
-  Mango:
-    "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=180&q=80",
-  Coco: "https://images.unsplash.com/photo-1574158622682-e40e69881006?w=180&q=80",
-  Maple:
-    "https://images.unsplash.com/photo-1585110396000-c9ffd4e4b308?w=180&q=80",
-  "Coco Bean":
-    "https://images.unsplash.com/photo-1548767797-d8c844163c4c?w=180&q=80",
-  Sunny: "https://images.unsplash.com/photo-1552728089-57bdde30beb3?w=180&q=80",
-  Peanut:
-    "https://images.unsplash.com/photo-1425082661705-1834bfd09dca?w=180&q=80",
   "Buddy Wilson":
     "https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?w=180&q=80",
   "Milo Brown":
     "https://images.unsplash.com/photo-1517423440428-a5a00ad493e8?w=180&q=80",
 };
-const animals = [
-  {
-    name: "Pancho",
-    type: "French Bulldog · 2 years",
-    status: "Available",
-    requests: 2,
-  },
-  {
-    name: "Ms. Milly",
-    type: "Mixed Breed · 1 year",
-    status: "Available",
-    requests: 1,
-  },
-  {
-    name: "Ringo",
-    type: "Golden Retriever · 1 year",
-    status: "On hold",
-    requests: 3,
-  },
-  {
-    name: "Maple",
-    type: "Lop Rabbit · 10 months",
-    status: "Available",
-    requests: 0,
-  },
-  {
-    name: "Sunny",
-    type: "Budgerigar · 9 months",
-    status: "Available",
-    requests: 1,
-  },
-];
-const applications = [
-  { name: "Sara Mahmoud", pet: "Pancho", date: "17 Dec 2026", status: "New" },
-  {
-    name: "Youssef Khaled",
-    pet: "Maple",
-    date: "16 Dec 2026",
-    status: "In review",
-  },
-  { name: "Nour Ali", pet: "Ringo", date: "15 Dec 2026", status: "Approved" },
-  {
-    name: "Mariam Hassan",
-    pet: "Ms. Milly",
-    date: "14 Dec 2026",
-    status: "New",
-  },
-];
+
 const patients = [
   {
     pet: "Buddy Wilson",
@@ -100,67 +43,7 @@ const patients = [
     next: "No appointment scheduled",
   },
 ];
-const appointments = [
-  {
-    time: "09:00 AM",
-    pet: "Buddy",
-    owner: "Mariam Wilson",
-    reason: "Routine check-up",
-    status: "Confirmed",
-  },
-  {
-    time: "10:30 AM",
-    pet: "Milo",
-    owner: "Omar Brown",
-    reason: "Vaccination",
-    status: "Confirmed",
-  },
-  {
-    time: "12:00 PM",
-    pet: "Luna",
-    owner: "Mariam Wilson",
-    reason: "Dental consultation",
-    status: "Waiting",
-  },
-];
-const products = [
-  {
-    name: "Daily Bites Dry Food",
-    category: "Dogs",
-    stock: 4,
-    sold: 86,
-    price: 680,
-  },
-  {
-    name: "Cozy Cloud Pet Bed",
-    category: "Dogs & Cats",
-    stock: 18,
-    sold: 73,
-    price: 1250,
-  },
-  {
-    name: "Feather Wand Toy",
-    category: "Cats",
-    stock: 7,
-    sold: 61,
-    price: 180,
-  },
-  {
-    name: "Rabbit Hay Bundle",
-    category: "Rabbits",
-    stock: 18,
-    sold: 44,
-    price: 260,
-  },
-  {
-    name: "Playtime Ball Set",
-    category: "Dogs",
-    stock: 32,
-    sold: 39,
-    price: 320,
-  },
-  { name: "Bird Seed Mix", category: "Birds", stock: 24, sold: 28, price: 190 },
-];
+
 function Rows({ items, headers, children }) {
   return (
     <div className="panel workspace-table">
@@ -194,116 +77,355 @@ function Rows({ items, headers, children }) {
     </div>
   );
 }
+
 function Status({ children }) {
   return <span className="pill">{children}</span>;
 }
+
 export function ShelterAnimalsPage() {
+  const [listings, setListings] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    species: "Dog",
+    breed: "",
+    age: "",
+    healthStatus: "Healthy & Vaccinated",
+    temperament: "",
+    adoptionFee: "500",
+    imageUrl: "",
+  });
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadListings = useCallback(async () => {
+    try {
+      const data = await adoptionApi.listListings({ includeAll: true });
+      setListings(data.listings || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load listings");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadListings();
+  }, [loadListings]);
+
+  async function handleCreate(e) {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      await adoptionApi.createListing({
+        ...form,
+        adoptionFee: Number(form.adoptionFee) || 500,
+      });
+      setForm({
+        name: "",
+        species: "Dog",
+        breed: "",
+        age: "",
+        healthStatus: "Healthy & Vaccinated",
+        temperament: "",
+        adoptionFee: "500",
+        imageUrl: "",
+      });
+      setShowForm(false);
+      setNotice("Adoption listing added to PostgreSQL!");
+      await loadListings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to add listing");
+    }
+  }
+
+  async function handleStatusChange(id, status) {
+    setError("");
+    try {
+      await adoptionApi.updateListing(id, { status });
+      await loadListings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status");
+    }
+  }
+
+  async function handleDelete(id) {
+    setError("");
+    try {
+      await adoptionApi.deleteListing(id);
+      setNotice("Listing deleted.");
+      await loadListings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete listing");
+    }
+  }
+
   return (
     <DashboardLayout
       title="Available Animals"
-      subtitle="Review each animal's listing and current adoption interest."
+      subtitle="Manage adoption listings, health info, and current adoption interest."
     >
+      <div className="workspace-toolbar">
+        <span className="pill">{listings.length} listings</span>
+        <button className="btn btn-dark" onClick={() => setShowForm((v) => !v)}>
+          {showForm ? "Close form" : "+ Add adoption listing"}
+        </button>
+      </div>
+      {notice && <p className="notice">{notice}</p>}
+      {error && <p className="form-error">{error}</p>}
+      {showForm && (
+        <form
+          className="panel inline-panel-form"
+          style={{ marginBottom: "18px" }}
+          onSubmit={handleCreate}
+        >
+          <input
+            className="field"
+            required
+            placeholder="Animal name (e.g. Bella)"
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+          />
+          <select
+            className="field"
+            value={form.species}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, species: e.target.value }))
+            }
+          >
+            <option>Dog</option>
+            <option>Cat</option>
+            <option>Rabbit</option>
+            <option>Guinea Pig</option>
+            <option>Bird</option>
+            <option>Hamster</option>
+          </select>
+          <input
+            className="field"
+            required
+            placeholder="Breed"
+            value={form.breed}
+            onChange={(e) => setForm((f) => ({ ...f, breed: e.target.value }))}
+          />
+          <input
+            className="field"
+            required
+            placeholder="Age (e.g. 1 year)"
+            value={form.age}
+            onChange={(e) => setForm((f) => ({ ...f, age: e.target.value }))}
+          />
+          <input
+            className="field"
+            placeholder="Health status"
+            value={form.healthStatus}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, healthStatus: e.target.value }))
+            }
+          />
+          <input
+            className="field"
+            placeholder="Temperament / notes"
+            value={form.temperament}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, temperament: e.target.value }))
+            }
+          />
+          <input
+            className="field"
+            type="number"
+            min="0"
+            placeholder="Adoption fee (EGP)"
+            value={form.adoptionFee}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, adoptionFee: e.target.value }))
+            }
+          />
+          <input
+            className="field"
+            placeholder="Photo URL (optional)"
+            value={form.imageUrl}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, imageUrl: e.target.value }))
+            }
+          />
+          <button className="btn btn-dark" type="submit">
+            Save listing
+          </button>
+        </form>
+      )}
       <Rows
-        items={animals}
-        headers={["Animal", "Listing", "Requests", "Status"]}
+        items={listings}
+        headers={["Animal", "Health & Fee", "Requests", "Status / action"]}
       >
         {(a) => (
           <>
             <div className="animal-person">
-              <img src={petPhotos[a.name]} alt={a.name} />
+              <img
+                src={a.imageUrl || petPhotos[a.name] || petPhotos.Pancho}
+                alt={a.name}
+              />
               <div>
                 <b>{a.name}</b>
-                <small>{a.type}</small>
+                <small>
+                  {a.breed} · {a.age}
+                </small>
               </div>
             </div>
-            <span>Adoption listing</span>
-            <b>{a.requests}</b>
-            <Status>{a.status}</Status>
+            <span>
+              {a.healthStatus} · EGP {Number(a.adoptionFee).toLocaleString("en-EG")}
+            </span>
+            <b>{a.applicationsCount || 0}</b>
+            <div className="workspace-actions">
+              <select
+                className="field compact-select"
+                value={a.status}
+                onChange={(e) => handleStatusChange(a.id, e.target.value)}
+              >
+                <option value="AVAILABLE">Available</option>
+                <option value="ON_HOLD">On hold</option>
+                <option value="ADOPTED">Adopted</option>
+              </select>
+              <button
+                className="btn btn-small btn-danger-soft"
+                onClick={() => handleDelete(a.id)}
+              >
+                Delete
+              </button>
+            </div>
           </>
         )}
       </Rows>
     </DashboardLayout>
   );
 }
+
 export function ShelterApplicationsPage() {
-  const [list, setList] = useState(() => {
+  const [list, setList] = useState([]);
+  const [proposedDates, setProposedDates] = useState({});
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const loadApps = useCallback(async () => {
     try {
-      const saved = JSON.parse(
-        localStorage.getItem("petcare-adoption-applications") || "[]",
+      const data = await adoptionApi.listAllApplications();
+      setList(data.applications || []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load applications"
       );
-      const statuses = JSON.parse(
-        localStorage.getItem("petcare-shelter-application-status") || "[]",
-      );
-      return [
-        ...saved.map((a) => ({
-          name: a.owner || a.fullName || "Pet parent",
-          pet: a.pet?.name || "Animal",
-          date: new Date(a.createdAt || Date.now()).toLocaleDateString("en-GB"),
-          status:
-            statuses.find((x) => x.id === a.id)?.status || a.status || "New",
-          id: a.id,
-        })),
-        ...applications,
-      ];
-    } catch {
-      return applications;
     }
-  });
-  function update(i, status) {
-    const next = list.map((a, j) => (j === i ? { ...a, status } : a));
-    setList(next);
-    localStorage.setItem(
-      "petcare-shelter-application-status",
-      JSON.stringify(next.filter((a) => a.id)),
-    );
+  }, []);
+
+  useEffect(() => {
+    loadApps();
+  }, [loadApps]);
+
+  async function updateStatus(app, status) {
+    setError("");
+    setNotice("");
+    try {
+      const payload = { status };
+      if (status === "RESCHEDULE_PROPOSED") {
+        payload.proposedCollectionDate =
+          proposedDates[app.id] || app.collectionDate;
+      }
+      await adoptionApi.updateApplicationStatus(app.id, payload);
+      setNotice(
+        `Application #AD-${app.id} updated to ${formatEnumLabel(status)} and applicant notified.`
+      );
+      await loadApps();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update application"
+      );
+    }
   }
+
   return (
     <DashboardLayout
       title="Adoption Requests"
-      subtitle="Review applications and update their progress for each listed animal."
+      subtitle="Review applications, approve or decline, or propose a new collection date."
     >
-      <Rows
-        items={list}
-        headers={["Applicant", "Interested in", "Received", "Status / action"]}
-      >
-        {(a, i) => (
-          <>
-            <div>
-              <b>{a.name}</b>
-              <small>Adoption applicant</small>
-            </div>
-            <div className="animal-person">
-              <img src={petPhotos[a.pet] || petPhotos.Pancho} alt={a.pet} />
-              <b>{a.pet}</b>
-            </div>
-            <span>{a.date}</span>
-            <div className="workspace-actions">
-              <Status>{a.status}</Status>
-              <button
-                className="btn btn-small"
-                onClick={() => update(i, "Approved")}
-              >
-                Approve
-              </button>
-              <button
-                className="btn btn-small btn-soft"
-                onClick={() => update(i, "In review")}
-              >
-                Review
-              </button>
-              <button
-                className="btn btn-small btn-danger-soft"
-                onClick={() => update(i, "Declined")}
-              >
-                Decline
-              </button>
-            </div>
-          </>
-        )}
-      </Rows>
+      {notice && <p className="notice">{notice}</p>}
+      {error && <p className="form-error">{error}</p>}
+      {list.length ? (
+        <Rows
+          items={list}
+          headers={[
+            "Applicant",
+            "Interested in",
+            "Collection date",
+            "Status / action",
+          ]}
+        >
+          {(a) => (
+            <>
+              <div>
+                <b>{a.fullName}</b>
+                <small>
+                  {a.email} · {a.phone}
+                </small>
+              </div>
+              <div className="animal-person">
+                <img
+                  src={a.listing?.imageUrl || petPhotos.Pancho}
+                  alt={a.listing?.name || "Pet"}
+                />
+                <b>{a.listing?.name || "Animal"}</b>
+              </div>
+              <span>
+                {a.collectionDate}
+                {a.proposedCollectionDate
+                  ? ` → Proposed: ${a.proposedCollectionDate}`
+                  : ""}
+              </span>
+              <div className="workspace-actions">
+                <Status>{formatEnumLabel(a.status)}</Status>
+                <button
+                  className="btn btn-small"
+                  onClick={() => updateStatus(a, "APPROVED")}
+                >
+                  Approve
+                </button>
+                <button
+                  className="btn btn-small btn-soft"
+                  onClick={() => updateStatus(a, "IN_REVIEW")}
+                >
+                  Review
+                </button>
+                <button
+                  className="btn btn-small btn-danger-soft"
+                  onClick={() => updateStatus(a, "DECLINED")}
+                >
+                  Decline
+                </button>
+                <input
+                  className="field compact-select"
+                  type="date"
+                  value={proposedDates[a.id] || a.collectionDate}
+                  onChange={(e) =>
+                    setProposedDates((p) => ({ ...p, [a.id]: e.target.value }))
+                  }
+                />
+                <button
+                  className="btn btn-small btn-soft"
+                  onClick={() => updateStatus(a, "RESCHEDULE_PROPOSED")}
+                >
+                  Propose date
+                </button>
+              </div>
+            </>
+          )}
+        </Rows>
+      ) : (
+        <div className="panel empty-note">
+          No adoption applications submitted yet. When a Pet Owner applies from
+          the Adoption page, it will appear here immediately.
+        </div>
+      )}
     </DashboardLayout>
   );
 }
+
 export function VetPatientsPage() {
   return (
     <DashboardLayout
@@ -337,6 +459,7 @@ export function VetPatientsPage() {
     </DashboardLayout>
   );
 }
+
 const clinicSlots = [
   "09:00 AM",
   "10:30 AM",
@@ -344,6 +467,7 @@ const clinicSlots = [
   "02:00 PM",
   "03:30 PM",
 ];
+
 function localDate(offset = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offset);
@@ -351,6 +475,7 @@ function localDate(offset = 0) {
     .toISOString()
     .slice(0, 10);
 }
+
 export function OwnerAppointmentsPage() {
   const { user } = useAuth();
   const pets = readOwnerPets(user?.email);
@@ -359,7 +484,7 @@ export function OwnerAppointmentsPage() {
   const [time, setTime] = useState("");
   const [reason, setReason] = useState("Routine check-up");
   const [notice, setNotice] = useState("");
-  const [version, setVersion] = useState(0);
+  const [, setVersion] = useState(0);
   let all = [];
   try {
     all = JSON.parse(localStorage.getItem("petcare-vet-appointments") || "[]");
@@ -373,7 +498,7 @@ export function OwnerAppointmentsPage() {
   const mine = all.filter((a) => a.ownerEmail === user?.email);
   const busy = all
     .filter(
-      (a) => a.date === date && !["Declined", "Cancelled"].includes(a.status),
+      (a) => a.date === date && !["Declined", "Cancelled"].includes(a.status)
     )
     .map((a) => a.time);
   const available = hours.filter((h) => !busy.includes(h));
@@ -384,11 +509,11 @@ export function OwnerAppointmentsPage() {
         (a) =>
           a.date === date &&
           a.time === time &&
-          !["Declined", "Cancelled"].includes(a.status),
+          !["Declined", "Cancelled"].includes(a.status)
       )
     ) {
       setNotice(
-        "That time was just taken. Please choose another available hour.",
+        "That time was just taken. Please choose another available hour."
       );
       setTime("");
       return;
@@ -411,13 +536,13 @@ export function OwnerAppointmentsPage() {
     localStorage.setItem("petcare-vet-appointments", JSON.stringify(next));
     setTime("");
     setNotice(
-      "Appointment request sent. The doctor will confirm, decline or suggest another time.",
+      "Appointment request sent. The doctor will confirm, decline or suggest another time."
     );
     setVersion((v) => v + 1);
   }
   function respond(a, status, extra = {}) {
     const next = all.map((x) =>
-      x.id === a.id ? { ...x, ...extra, status } : x,
+      x.id === a.id ? { ...x, ...extra, status } : x
     );
     localStorage.setItem("petcare-vet-appointments", JSON.stringify(next));
     setVersion((v) => v + 1);
@@ -578,66 +703,94 @@ export function OwnerAppointmentsPage() {
     </DashboardLayout>
   );
 }
+
 export function OwnerAdoptionRequestsPage() {
-  const { user } = useAuth();
-  const [version, setVersion] = useState(0);
-  let apps = [],
-    statuses = [];
-  try {
-    apps = JSON.parse(
-      localStorage.getItem("petcare-adoption-applications") || "[]",
-    );
-    statuses = JSON.parse(
-      localStorage.getItem("petcare-shelter-application-status") || "[]",
-    );
-  } catch {}
-  const mine = apps
-    .filter((a) => a.ownerEmail === user?.email || a.owner === user?.name)
-    .map((a) => ({
-      ...a,
-      currentStatus:
-        statuses.find((s) => s.id === a.id)?.status || a.status || "Submitted",
-    }));
+  const [mine, setMine] = useState([]);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const loadMine = useCallback(async () => {
+    try {
+      const data = await adoptionApi.listMyApplications();
+      setMine(data.applications || []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load adoption requests"
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMine();
+  }, [loadMine]);
+
+  async function respond(appId, action) {
+    setError("");
+    setNotice("");
+    try {
+      await adoptionApi.respondToApplication(appId, action);
+      setNotice(
+        action === "CONFIRM"
+          ? "Collection update confirmed!"
+          : "Application cancelled."
+      );
+      await loadMine();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action failed");
+    }
+  }
+
   return (
     <DashboardLayout
       title="Adoption Requests"
-      subtitle="Follow the shelter's review and collection updates."
+      subtitle="Follow the shelter's live review and collection updates."
     >
+      {notice && <p className="notice">{notice}</p>}
+      {error && <p className="form-error">{error}</p>}
       <div className="appointment-list">
         {mine.length ? (
           mine.map((a) => (
             <article className="panel adoption-request-card" key={a.id}>
               <img
                 src={
-                  a.pet?.image ||
+                  a.listing?.imageUrl ||
                   "https://images.unsplash.com/photo-1552053831-71594a27632d?w=180&q=80"
                 }
-                alt={a.pet?.name || "Adoptable pet"}
+                alt={a.listing?.name || "Adoptable pet"}
               />
               <div className="appointment-info">
-                <b>{a.pet?.name || "Adoption application"}</b>
+                <b>
+                  {a.listing?.name || "Adoption application"} (#AD-{a.id})
+                </b>
                 <span>
                   Submitted {new Date(a.createdAt).toLocaleDateString("en-GB")}{" "}
-                  · Preferred collection {a.collectionDate}
+                  · Collection {a.collectionDate}
+                  {a.proposedCollectionDate
+                    ? ` · Shelter proposed: ${a.proposedCollectionDate}`
+                    : ""}
                 </span>
-                <Status>{a.currentStatus}</Status>
-                {a.currentStatus === "Reschedule proposed" && (
-                  <button
-                    className="btn btn-small"
-                    onClick={() => {
-                      const next = apps.map((x) =>
-                        x.id === a.id ? { ...x, status: "Confirmed" } : x,
-                      );
-                      localStorage.setItem(
-                        "petcare-adoption-applications",
-                        JSON.stringify(next),
-                      );
-                      setVersion((v) => v + 1);
-                    }}
-                  >
-                    Confirm collection update
-                  </button>
-                )}
+                {a.reviewNotes && <small className="muted">{a.reviewNotes}</small>}
+                <div className="workspace-actions">
+                  <Status>{formatEnumLabel(a.status)}</Status>
+                  {a.status === "RESCHEDULE_PROPOSED" && (
+                    <button
+                      className="btn btn-small"
+                      onClick={() => respond(a.id, "CONFIRM")}
+                    >
+                      Confirm new date
+                    </button>
+                  )}
+                  {["SUBMITTED", "IN_REVIEW", "RESCHEDULE_PROPOSED"].includes(
+                    a.status
+                  ) && (
+                    <button
+                      className="btn btn-small btn-soft"
+                      onClick={() => respond(a.id, "CANCEL")}
+                    >
+                      Cancel application
+                    </button>
+                  )}
+                </div>
               </div>
             </article>
           ))
@@ -651,14 +804,15 @@ export function OwnerAdoptionRequestsPage() {
     </DashboardLayout>
   );
 }
+
 export function VetAppointmentsPage() {
-  const [version, setVersion] = useState(0);
+  const [, setVersion] = useState(0);
   const [proposed, setProposed] = useState({});
   let saved = [];
   let hours = clinicSlots;
   try {
     saved = JSON.parse(
-      localStorage.getItem("petcare-vet-appointments") || "[]",
+      localStorage.getItem("petcare-vet-appointments") || "[]"
     );
     hours =
       JSON.parse(localStorage.getItem("petcare-vet-hours") || "null") ||
@@ -667,7 +821,7 @@ export function VetAppointmentsPage() {
   const records = saved;
   function update(id, status, extra = {}) {
     const next = saved.map((a) =>
-      a.id === id ? { ...a, ...extra, status } : a,
+      a.id === id ? { ...a, ...extra, status } : a
     );
     localStorage.setItem("petcare-vet-appointments", JSON.stringify(next));
     setVersion((v) => v + 1);
@@ -676,7 +830,7 @@ export function VetAppointmentsPage() {
     const next = hours.includes(h)
       ? hours.filter((x) => x !== h)
       : [...hours, h].sort(
-          (a, b) => clinicSlots.indexOf(a) - clinicSlots.indexOf(b),
+          (a, b) => clinicSlots.indexOf(a) - clinicSlots.indexOf(b)
         );
     localStorage.setItem("petcare-vet-hours", JSON.stringify(next));
     setVersion((v) => v + 1);
@@ -789,36 +943,90 @@ export function VetAppointmentsPage() {
     </DashboardLayout>
   );
 }
+
 export function ShopProductsPage() {
   const [query, setQuery] = useState("");
-  const [inventory, setInventory] = useState(() => {
-    try {
-      return (
-        JSON.parse(localStorage.getItem("petcare-shop-inventory") || "null") ||
-        products
-      );
-    } catch {
-      return products;
-    }
+  const [inventory, setInventory] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    category: "Dogs",
+    description: "",
+    price: "",
+    stock: "15",
   });
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const loadInventory = useCallback(async () => {
+    try {
+      const data = await marketplaceApi.getShopInventory();
+      setInventory(data.products || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load inventory");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadInventory();
+  }, [loadInventory]);
+
   const filtered = useMemo(
     () =>
       inventory.filter((p) =>
-        p.name.toLowerCase().includes(query.toLowerCase()),
+        p.name.toLowerCase().includes(query.toLowerCase())
       ),
-    [query, inventory],
+    [query, inventory]
   );
-  function changeStock(item, delta) {
-    const next = inventory.map((p) =>
-      p.name === item.name ? { ...p, stock: Math.max(0, p.stock + delta) } : p,
-    );
-    setInventory(next);
-    localStorage.setItem("petcare-shop-inventory", JSON.stringify(next));
+
+  async function changeStock(item, delta) {
+    setError("");
+    try {
+      const res = await marketplaceApi.adjustStock(item.id, { delta });
+      setInventory((prev) =>
+        prev.map((p) => (p.id === item.id ? res.product : p))
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to adjust stock");
+    }
   }
+
+  async function addProduct(e) {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      await marketplaceApi.createProduct({
+        name: form.name,
+        category: form.category,
+        description: form.description,
+        price: Number(form.price),
+        stock: Number(form.stock),
+      });
+      setForm({ name: "", category: "Dogs", description: "", price: "", stock: "15" });
+      setShowForm(false);
+      setNotice("Product added to catalog!");
+      await loadInventory();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to add product");
+    }
+  }
+
+  async function removeProduct(id) {
+    setError("");
+    try {
+      await marketplaceApi.deleteProduct(id);
+      setNotice("Product deleted.");
+      await loadInventory();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete product");
+    }
+  }
+
   return (
     <DashboardLayout
       title="Products & Stock"
-      subtitle="Track the catalog, pricing and low stock items at a glance."
+      subtitle="Manage your live catalog, pricing, and inventory levels in PostgreSQL."
     >
       <div className="workspace-toolbar">
         <input
@@ -827,8 +1035,77 @@ export function ShopProductsPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <span className="pill">{filtered.length} products</span>
+        <div className="workspace-actions">
+          <span className="pill">{filtered.length} products</span>
+          <button
+            className="btn btn-dark"
+            onClick={() => setShowForm((v) => !v)}
+          >
+            {showForm ? "Close form" : "+ Add product"}
+          </button>
+        </div>
       </div>
+      {notice && <p className="notice">{notice}</p>}
+      {error && <p className="form-error">{error}</p>}
+      {showForm && (
+        <form
+          className="panel inline-panel-form"
+          style={{ marginBottom: "18px" }}
+          onSubmit={addProduct}
+        >
+          <input
+            className="field"
+            required
+            placeholder="Product name"
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+          />
+          <select
+            className="field"
+            value={form.category}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, category: e.target.value }))
+            }
+          >
+            <option>Dogs</option>
+            <option>Cats</option>
+            <option>Dogs &amp; Cats</option>
+            <option>Rabbits</option>
+            <option>Small Pets</option>
+            <option>Birds</option>
+          </select>
+          <input
+            className="field"
+            placeholder="Short description"
+            value={form.description}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, description: e.target.value }))
+            }
+          />
+          <input
+            className="field"
+            type="number"
+            min="1"
+            step="0.01"
+            required
+            placeholder="Price (EGP)"
+            value={form.price}
+            onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+          />
+          <input
+            className="field"
+            type="number"
+            min="0"
+            required
+            placeholder="Initial stock"
+            value={form.stock}
+            onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
+          />
+          <button className="btn btn-dark" type="submit">
+            Save product
+          </button>
+        </form>
+      )}
       <Rows
         items={filtered}
         headers={[
@@ -836,19 +1113,26 @@ export function ShopProductsPage() {
           "Category",
           "Price",
           "Units in stock",
-          "Stock status",
+          "Stock actions",
         ]}
       >
         {(p) => (
           <>
             <div>
               <b>{p.name}</b>
+              <small>{p.soldCount} sold</small>
             </div>
             <span>{p.category}</span>
-            <b>EGP {p.price.toLocaleString("en-EG")}</b>
+            <b>EGP {Number(p.price).toLocaleString("en-EG")}</b>
             <span>{p.stock} units</span>
             <div className="workspace-actions">
-              <Status>{p.stock < 10 ? "Low stock" : "In stock"}</Status>
+              <Status>
+                {p.stock === 0
+                  ? "Out of stock"
+                  : p.stock < 10
+                    ? "Low stock"
+                    : "In stock"}
+              </Status>
               <button
                 className="stock-adjust"
                 aria-label={`Add stock for ${p.name}`}
@@ -863,6 +1147,12 @@ export function ShopProductsPage() {
               >
                 −
               </button>
+              <button
+                className="btn btn-small btn-danger-soft"
+                onClick={() => removeProduct(p.id)}
+              >
+                Delete
+              </button>
             </div>
           </>
         )}
@@ -870,18 +1160,22 @@ export function ShopProductsPage() {
     </DashboardLayout>
   );
 }
+
 export function ShopBestSellersPage() {
-  let current = products;
-  try {
-    current =
-      JSON.parse(localStorage.getItem("petcare-shop-inventory") || "null") ||
-      products;
-  } catch {}
-  const sorted = [...current].sort((a, b) => b.sold - a.sold);
+  const [products, setProducts] = useState([]);
+
+  useEffect(() => {
+    marketplaceApi
+      .getShopInventory()
+      .then((data) => setProducts(data.products || []))
+      .catch(() => {});
+  }, []);
+
+  const sorted = [...products].sort((a, b) => b.soldCount - a.soldCount);
   return (
     <DashboardLayout
       title="Best Sellers"
-      subtitle="Products ranked by demo units sold, with current inventory beside each item."
+      subtitle="Live products ranked by units sold, with real-time stock beside each item."
     >
       <Rows
         items={sorted}
@@ -894,8 +1188,8 @@ export function ShopBestSellersPage() {
               <b>{p.name}</b>
               <small>{p.category}</small>
             </div>
-            <b>{p.sold} units</b>
-            <span>EGP {p.price.toLocaleString("en-EG")}</span>
+            <b>{p.soldCount} units</b>
+            <span>EGP {Number(p.price).toLocaleString("en-EG")}</span>
             <Status>{p.stock < 10 ? "Low stock" : "In stock"}</Status>
           </>
         )}
@@ -903,13 +1197,14 @@ export function ShopBestSellersPage() {
     </DashboardLayout>
   );
 }
+
 export function ProviderBookingsPage() {
-  const [version, setVersion] = useState(0);
+  const [, setVersion] = useState(0);
   const [dates, setDates] = useState({});
   const custom = (() => {
     try {
       return JSON.parse(
-        localStorage.getItem("petcare-service-bookings") || "[]",
+        localStorage.getItem("petcare-service-bookings") || "[]"
       ).map((x) => ({
         id: x.id,
         time: x.date,
@@ -924,13 +1219,13 @@ export function ProviderBookingsPage() {
   })();
   function updateBooking(id, status, extra = {}) {
     const all = JSON.parse(
-      localStorage.getItem("petcare-service-bookings") || "[]",
+      localStorage.getItem("petcare-service-bookings") || "[]"
     );
     localStorage.setItem(
       "petcare-service-bookings",
       JSON.stringify(
-        all.map((a) => (a.id === id ? { ...a, ...extra, status } : a)),
-      ),
+        all.map((a) => (a.id === id ? { ...a, ...extra, status } : a))
+      )
     );
     setVersion((v) => v + 1);
   }
@@ -996,9 +1291,10 @@ export function ProviderBookingsPage() {
     </DashboardLayout>
   );
 }
+
 export function OwnerServiceBookingsPage() {
   const { user } = useAuth();
-  const [version, setVersion] = useState(0);
+  const [, setVersion] = useState(0);
   let all = [];
   try {
     all = JSON.parse(localStorage.getItem("petcare-service-bookings") || "[]");
@@ -1006,7 +1302,7 @@ export function OwnerServiceBookingsPage() {
   const mine = all.filter((a) => a.ownerEmail === user?.email);
   function update(a, status, extra = {}) {
     const next = all.map((x) =>
-      x.id === a.id ? { ...x, ...extra, status } : x,
+      x.id === a.id ? { ...x, ...extra, status } : x
     );
     localStorage.setItem("petcare-service-bookings", JSON.stringify(next));
     setVersion((v) => v + 1);
@@ -1055,6 +1351,7 @@ export function OwnerServiceBookingsPage() {
     </DashboardLayout>
   );
 }
+
 export function ProviderServicesPage() {
   return (
     <DashboardLayout

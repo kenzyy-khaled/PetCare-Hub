@@ -1,121 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { SiteShell } from "../components/layout/SiteShell.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
-const products = [
-  {
-    name: "Cozy Cloud Pet Bed",
-    category: "Dogs & Cats",
-    price: 1250,
-    image: "/products/cozy-bed.svg",
-    desc: "Soft washable bed for a cozy nap.",
-  },
-  {
-    name: "Daily Bites Dry Food",
-    category: "Dogs",
-    price: 680,
-    image: "/products/dog-food.svg",
-    desc: "Everyday balanced nutrition.",
-  },
-  {
-    name: "Playtime Ball Set",
-    category: "Dogs",
-    price: 320,
-    image: "/products/ball-set.svg",
-    desc: "Colorful fetch toys for active pups.",
-  },
-  {
-    name: "Pawfect Travel Kit",
-    category: "Dogs & Cats",
-    price: 890,
-    image: "/products/travel-kit.svg",
-    desc: "Travel essentials for little adventures.",
-  },
-  {
-    name: "Feather Wand Toy",
-    category: "Cats",
-    price: 180,
-    image: "/products/feather-wand.svg",
-    desc: "Interactive play for curious cats.",
-  },
-  {
-    name: "Scratching Lounge",
-    category: "Cats",
-    price: 990,
-    image: "/products/scratching-lounge.svg",
-    desc: "A comfy place to scratch and snooze.",
-  },
-  {
-    name: "Kitten Starter Food",
-    category: "Cats",
-    price: 420,
-    image: "/products/kitten-food.svg",
-    desc: "A tasty everyday kitten meal.",
-  },
-  {
-    name: "Adjustable Cat Collar",
-    category: "Cats",
-    price: 150,
-    image: "/products/cat-collar.svg",
-    desc: "Lightweight collar with a safety clasp.",
-  },
-  {
-    name: "Rabbit Hay Bundle",
-    category: "Rabbits",
-    price: 260,
-    image: "/products/rabbit-hay.svg",
-    desc: "Fresh hay for daily feeding.",
-  },
-  {
-    name: "Bunny Hideout House",
-    category: "Rabbits",
-    price: 590,
-    image: "/products/bunny-house.svg",
-    desc: "A quiet hideaway for small pets.",
-  },
-  {
-    name: "Guinea Pig Cozy Tunnel",
-    category: "Small Pets",
-    price: 350,
-    image: "/products/guinea-tunnel.svg",
-    desc: "Soft tunnel for exploring and resting.",
-  },
-  {
-    name: "Small Pet Care Pack",
-    category: "Small Pets",
-    price: 390,
-    image: "/products/small-care-pack.svg",
-    desc: "Everyday habitat care essentials.",
-  },
-  {
-    name: "Budgie Perch Set",
-    category: "Birds",
-    price: 240,
-    image: "/products/budgie-perch.svg",
-    desc: "Natural perches for happy feet.",
-  },
-  {
-    name: "Bird Seed Mix",
-    category: "Birds",
-    price: 190,
-    image: "/products/bird-seed.svg",
-    desc: "A seed blend for pet birds.",
-  },
-  {
-    name: "Pet Grooming Brush",
-    category: "Dogs & Cats",
-    price: 275,
-    image: "/products/groom-brush.svg",
-    desc: "Gentle brushing for a healthy coat.",
-  },
-  {
-    name: "Stainless Food Bowl",
-    category: "Dogs & Cats",
-    price: 210,
-    image: "/products/food-bowl.svg",
-    desc: "Easy-clean everyday feeding bowl.",
-  },
-];
+import { cartApi, marketplaceApi } from "../services/api.js";
+
 const categories = [
   "All",
   "Dogs",
@@ -125,57 +13,98 @@ const categories = [
   "Birds",
   "Dogs & Cats",
 ];
+
 export function MarketplacePage() {
   const { user } = useAuth();
-  const cartKey = user?.email ? `petcare-cart-${user.email}` : "petcare-cart";
-  const [cart, setCart] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(cartKey) || "[]");
-    } catch {
-      return [];
-    }
-  });
+  const [products, setProducts] = useState([]);
+  const [cartCount, setCartCount] = useState(0);
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("bestsellers");
   const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const navigate = useNavigate();
-  useEffect(() => {
-    localStorage.setItem(cartKey, JSON.stringify(cart));
-  }, [cart, cartKey]);
-  useEffect(() => {
-    const pending = sessionStorage.getItem("petcare-pending-product");
-    if (user?.role === "Pet Owner" && pending) {
-      try {
-        const p = JSON.parse(pending);
-        setCart((c) => [...c, p]);
-        sessionStorage.removeItem("petcare-pending-product");
-      } catch {
-        sessionStorage.removeItem("petcare-pending-product");
-      }
+
+  const refreshCart = useCallback(async () => {
+    if (!user?.token || user.role !== "Pet Owner") {
+      setCartCount(0);
+      return;
+    }
+    try {
+      const data = await cartApi.get();
+      setCartCount(data.cart?.itemCount || 0);
+    } catch {
+      // ignore
     }
   }, [user]);
-  const filtered = products.filter(
-    (p) =>
-      (category === "All" || p.category === category) &&
-      p.name.toLowerCase().includes(search.toLowerCase()),
-  );
-  function add(p) {
-    if (!user) {
-      sessionStorage.setItem("petcare-pending-product", JSON.stringify(p));
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadProducts() {
+      try {
+        setLoading(true);
+        setError("");
+        const data = await marketplaceApi.listProducts({
+          category,
+          search: search.trim() || undefined,
+          sort,
+        });
+        if (!cancelled) {
+          setProducts(data.products || []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to load products");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    loadProducts();
+    return () => {
+      cancelled = true;
+    };
+  }, [category, search, sort]);
+
+  useEffect(() => {
+    refreshCart();
+  }, [refreshCart]);
+
+  useEffect(() => {
+    const pendingId = sessionStorage.getItem("petcare-pending-product-id");
+    if (user?.role === "Pet Owner" && pendingId) {
+      sessionStorage.removeItem("petcare-pending-product-id");
+      cartApi
+        .addItem(Number(pendingId), 1)
+        .then((data) => {
+          setCartCount(data.cart?.itemCount || 0);
+          setNotice("Product added to your cart!");
+        })
+        .catch(() => {});
+    }
+  }, [user]);
+
+  async function add(p) {
+    setNotice("");
+    setError("");
+    if (!user || user.role !== "Pet Owner") {
+      sessionStorage.setItem("petcare-pending-product-id", String(p.id));
       navigate("/auth/login?role=Pet%20Owner", {
         state: { from: "/marketplace" },
       });
       return;
     }
-    if (user.role !== "Pet Owner") {
-      sessionStorage.setItem("petcare-pending-product", JSON.stringify(p));
-      navigate("/auth/login?role=Pet%20Owner", {
-        state: { from: "/marketplace" },
-      });
-      return;
+    try {
+      const data = await cartApi.addItem(p.id, 1);
+      setCartCount(data.cart?.itemCount || 0);
+      setNotice(`Added "${p.name}" to your cart.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add item to cart");
     }
-    setCart((c) => [...c, p]);
   }
+
   return (
     <SiteShell>
       <section className="page-hero">
@@ -184,7 +113,7 @@ export function MarketplacePage() {
             className="btn btn-dark market-cart-top"
             onClick={() => navigate("/marketplace/cart")}
           >
-            🛒 Cart · {cart.length}
+            🛒 Cart · {cartCount}
             <span> →</span>
           </button>
           <span className="eyebrow">LITTLE TREATS, BIG TAIL WAGS</span>
@@ -201,7 +130,9 @@ export function MarketplacePage() {
             <span className="eyebrow">SHOP THE GOOD STUFF</span>
             <h2>Pet parent favorites</h2>
             <p className="section-sub">
-              {products.length} demo products across every kind of companion.
+              {loading
+                ? "Loading live catalog from PostgreSQL..."
+                : `${products.length} products available from verified pet shops.`}
             </p>
           </div>
         </div>
@@ -221,12 +152,23 @@ export function MarketplacePage() {
               <option key={c}>{c}</option>
             ))}
           </select>
+          <select
+            className="field filter-select"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+          >
+            <option value="bestsellers">Best sellers</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+          </select>
         </div>
+        {notice && <p className="notice">{notice}</p>}
+        {error && <p className="form-error">{error}</p>}
         <div className="card-grid product-grid">
-          {filtered.map((p, i) => (
+          {products.map((p) => (
             <article
               className="panel product-card product-card-clickable"
-              key={p.name}
+              key={p.id}
               role="button"
               tabIndex={0}
               onClick={() => setSelected(p)}
@@ -234,25 +176,38 @@ export function MarketplacePage() {
                 if (e.key === "Enter") setSelected(p);
               }}
             >
-              <img src={p.image} alt={p.name} />
-              <span className="eyebrow">{p.category}</span>
+              <img src={p.imageUrl || "/products/dog-food.svg"} alt={p.name} />
+              <div className="product-meta-row">
+                <span className="eyebrow">{p.category}</span>
+                <span className="pill">
+                  {p.stock === 0
+                    ? "Out of stock"
+                    : p.stock < 10
+                      ? `${p.stock} left`
+                      : "In stock"}
+                </span>
+              </div>
               <h3>{p.name}</h3>
-              <p className="muted">{p.desc}</p>
+              <p className="muted">{p.description}</p>
               <div className="service-bottom">
-                <b>EGP {p.price.toLocaleString("en-EG")}</b>
+                <b>EGP {Number(p.price).toLocaleString("en-EG")}</b>
                 <button
                   className="btn btn-small"
+                  disabled={p.stock <= 0}
                   onClick={(e) => {
                     e.stopPropagation();
                     add(p);
                   }}
                 >
-                  Add to cart
+                  {p.stock <= 0 ? "Out of stock" : "Add to cart"}
                 </button>
               </div>
             </article>
           ))}
         </div>
+        {!loading && !products.length && !error && (
+          <div className="empty-note">No products match your search yet.</div>
+        )}
         {selected && (
           <div className="panel detail-panel product-detail">
             <button
@@ -262,14 +217,25 @@ export function MarketplacePage() {
             >
               ×
             </button>
-            <img src={selected.image} alt={selected.name} />
+            <img
+              src={selected.imageUrl || "/products/dog-food.svg"}
+              alt={selected.name}
+            />
             <div>
               <span className="eyebrow">PRODUCT DETAILS</span>
               <h2>{selected.name}</h2>
-              <p>{selected.desc}</p>
-              <h3>EGP {selected.price.toLocaleString("en-EG")}</h3>
-              <button className="btn btn-dark" onClick={() => add(selected)}>
-                Add to cart
+              <p>{selected.description}</p>
+              <p className="muted">
+                Shop: <b>{selected.shop?.name || "PetCare Hub Official Shop"}</b>{" "}
+                · Stock: <b>{selected.stock} units</b>
+              </p>
+              <h3>EGP {Number(selected.price).toLocaleString("en-EG")}</h3>
+              <button
+                className="btn btn-dark"
+                disabled={selected.stock <= 0}
+                onClick={() => add(selected)}
+              >
+                {selected.stock <= 0 ? "Out of stock" : "Add to cart"}
               </button>
             </div>
           </div>

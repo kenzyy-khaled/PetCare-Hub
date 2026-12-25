@@ -7,7 +7,8 @@ import {
 } from "react-router-dom";
 import { PawPrint, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 import { useAuth, demoAccounts, rolePaths } from "../context/AuthContext.jsx";
-const roles = [
+
+const loginRoles = [
   "Pet Owner",
   "Veterinarian",
   "Shelter Staff",
@@ -15,6 +16,15 @@ const roles = [
   "Service Provider",
   "Administrator",
 ];
+
+const registerRoles = [
+  "Pet Owner",
+  "Veterinarian",
+  "Shelter Staff",
+  "Pet Shop Owner",
+  "Service Provider",
+];
+
 function AuthFrame({ children }) {
   return (
     <main className="auth-wrap">
@@ -35,33 +45,41 @@ function AuthFrame({ children }) {
     </main>
   );
 }
+
 export function LoginPage() {
   const [params] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState(
-    roles.includes(params.get("role")) ? params.get("role") : "Pet Owner",
+    loginRoles.includes(params.get("role")) ? params.get("role") : "Pet Owner"
   );
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  function submit(e) {
+
+  async function submit(e) {
     e.preventDefault();
-    const result = login(email, password, role);
+    setError("");
+    setSubmitting(true);
+    const result = await login(email, password, role);
+    setSubmitting(false);
     if (!result.ok) {
       setError(result.message);
       return;
     }
     navigate(location.state?.from || rolePaths[result.user.role] || "/");
   }
+
   function demo(a) {
     setEmail(a.email);
     setPassword(a.password);
     setRole(a.role);
     setError("");
   }
+
   return (
     <AuthFrame>
       <span className="eyebrow">WELCOME BACK</span>
@@ -74,7 +92,7 @@ export function LoginPage() {
           value={role}
           onChange={(e) => setRole(e.target.value)}
         >
-          {roles.map((r) => (
+          {loginRoles.map((r) => (
             <option key={r}>{r}</option>
           ))}
         </select>
@@ -106,12 +124,14 @@ export function LoginPage() {
           </button>
         </div>
         {error && <p className="auth-error">{error}</p>}
-        <button className="btn btn-dark">Log in to my workspace</button>
+        <button className="btn btn-dark" disabled={submitting}>
+          {submitting ? "Signing in..." : "Log in to my workspace"}
+        </button>
       </form>
       <div className="demo-box">
-        <h3>Try a demo account</h3>
+        <h3>Seeded test accounts (PostgreSQL)</h3>
         <p className="muted">
-          No backend needed — choose a role to fill the demo credentials.
+          Click any role below to auto-fill credentials and sign in with a real JWT token.
         </p>
         <div className="demo-grid">
           {demoAccounts.map((a) => (
@@ -129,7 +149,7 @@ export function LoginPage() {
           ))}
         </div>
         <p className="demo-password">
-          Demo password for all accounts: <b>PetCare123</b>
+          Password for all seeded accounts: <b>PetCare123</b>
         </p>
       </div>
       <p className="muted auth-bottom">
@@ -141,28 +161,36 @@ export function LoginPage() {
     </AuthFrame>
   );
 }
+
 export function RegisterPage() {
   const [params] = useSearchParams();
   const [role, setRole] = useState(
-    roles.includes(params.get("role")) ? params.get("role") : "Pet Owner",
+    registerRoles.includes(params.get("role")) ? params.get("role") : "Pet Owner"
   );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
-  function submit(e) {
+
+  async function submit(e) {
     e.preventDefault();
     if (password !== confirm) return;
-    const result = register({ name, email, role, password });
+    setError("");
+    setSubmitting(true);
+    const result = await register({ name, email, phone, role, password });
+    setSubmitting(false);
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    navigate(rolePaths[role]);
+    navigate(rolePaths[result.user.role] || "/");
   }
+
   return (
     <AuthFrame>
       <span className="eyebrow">JOIN OUR COMMUNITY</span>
@@ -175,7 +203,7 @@ export function RegisterPage() {
           value={role}
           onChange={(e) => setRole(e.target.value)}
         >
-          {roles.map((r) => (
+          {registerRoles.map((r) => (
             <option key={r}>{r}</option>
           ))}
         </select>
@@ -195,6 +223,14 @@ export function RegisterPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
+        />
+        <label className="form-label">Phone number (optional)</label>
+        <input
+          className="field"
+          type="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="+20 1X XXX XXXX"
         />
         <label className="form-label">Password</label>
         <input
@@ -221,9 +257,9 @@ export function RegisterPage() {
         {error && <p className="auth-error">{error}</p>}
         <button
           className="btn btn-dark"
-          disabled={!password || password !== confirm}
+          disabled={submitting || !password || password !== confirm}
         >
-          Create my account
+          {submitting ? "Creating account..." : "Create my account"}
         </button>
       </form>
       <p className="muted auth-bottom">
@@ -233,8 +269,8 @@ export function RegisterPage() {
         </Link>
       </p>
       <p className="demo-password">
-        <CheckCircle2 size={15} /> Frontend demo only. Account details stay in
-        this browser.
+        <CheckCircle2 size={15} /> Secured with bcrypt password hashing &amp; JWT
+        authentication on PostgreSQL.
       </p>
     </AuthFrame>
   );

@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SiteShell } from "../components/layout/SiteShell.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { adoptionApi } from "../services/api.js";
 import { Check, ShieldCheck } from "lucide-react";
+
 export function AdoptionCheckoutPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -10,11 +12,12 @@ export function AdoptionCheckoutPage() {
   const pet =
     location.state?.pet ||
     JSON.parse(sessionStorage.getItem("petcare-selected-adoption") || "null");
+
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
     fullName: user?.name || "",
     email: user?.email || "",
-    phone: "",
+    phone: user?.phone || "",
     address: "",
     city: "",
     homeType: "Apartment",
@@ -24,14 +27,17 @@ export function AdoptionCheckoutPage() {
     payment: "Pay on collection",
   });
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [createdApp, setCreatedApp] = useState(null);
+
   const update = (key, value) => setForm((old) => ({ ...old, [key]: value }));
   const steps = [
     "Your details",
     "Home & collection",
-    "Review & payment",
+    "Review & submit",
     "Complete",
   ];
+
   if (!user || user.role !== "Pet Owner")
     return (
       <SiteShell>
@@ -46,6 +52,7 @@ export function AdoptionCheckoutPage() {
         </section>
       </SiteShell>
     );
+
   if (!pet)
     return (
       <SiteShell>
@@ -59,7 +66,11 @@ export function AdoptionCheckoutPage() {
         </section>
       </SiteShell>
     );
+
   sessionStorage.setItem("petcare-selected-adoption", JSON.stringify(pet));
+  const fee = Number(pet.adoptionFee || 500);
+  const done = Boolean(createdApp);
+
   function next() {
     setError("");
     if (
@@ -74,29 +85,38 @@ export function AdoptionCheckoutPage() {
       return setError("Add your address, city and preferred collection date.");
     setStep((s) => s + 1);
   }
-  function finish() {
-    const record = {
-      id: "AD-" + Date.now().toString().slice(-7),
-      pet,
-      owner: user.name,
-      ownerEmail: user.email,
-      ...form,
-      fee: 500,
-      currency: "EGP",
-      status: "Application submitted",
-      createdAt: new Date().toISOString(),
-    };
-    const records = JSON.parse(
-      localStorage.getItem("petcare-adoption-applications") || "[]",
-    );
-    localStorage.setItem(
-      "petcare-adoption-applications",
-      JSON.stringify([record, ...records]),
-    );
-    sessionStorage.removeItem("petcare-selected-adoption");
-    setDone(true);
-    setStep(3);
+
+  async function finish() {
+    setError("");
+    setSubmitting(true);
+    try {
+      const data = await adoptionApi.submitApplication({
+        listingId: pet.id,
+        fullName: form.fullName,
+        email: form.email,
+        phone: form.phone,
+        address: form.address,
+        city: form.city,
+        homeType: form.homeType,
+        experience: form.experience,
+        collectionDate: form.collectionDate,
+        paymentArrangement: form.payment,
+        notes: form.notes,
+      });
+      sessionStorage.removeItem("petcare-selected-adoption");
+      setCreatedApp(data.application);
+      setStep(3);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not submit your adoption application."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
+
   return (
     <SiteShell>
       <section className="page-hero">
@@ -245,8 +265,8 @@ export function AdoptionCheckoutPage() {
                   </p>
                 </div>
                 <div className="fee-row">
-                  <span>Demo adoption fee</span>
-                  <b>EGP 500</b>
+                  <span>Adoption processing fee</span>
+                  <b>EGP {fee.toLocaleString("en-EG")}</b>
                 </div>
                 <label className="form-label">
                   Payment arrangement
@@ -260,9 +280,9 @@ export function AdoptionCheckoutPage() {
                   </select>
                 </label>
                 <div className="notice">
-                  <ShieldCheck size={18} /> Frontend demo only. No real payment
-                  is collected or card details stored. The shelter confirms
-                  final fee and approval.
+                  <ShieldCheck size={18} /> Submitted directly to the shelter
+                  staff dashboard in PostgreSQL. Shelter staff will receive an
+                  instant notification to review your request.
                 </div>
               </div>
             )}
@@ -273,24 +293,25 @@ export function AdoptionCheckoutPage() {
                 </div>
                 <h3>Thank you, {form.fullName.split(" ")[0]}!</h3>
                 <p>
-                  Your application for <b>{pet.name}</b> has been saved in this
-                  browser.
+                  Your application <b>#AD-{createdApp.id}</b> for{" "}
+                  <b>{pet.name}</b> has been saved in PetCare Hub.
                 </p>
                 <p>
-                  <b>Preferred collection:</b> {form.collectionDate}
+                  <b>Preferred collection:</b> {createdApp.collectionDate}
                 </p>
                 <p>
-                  <b>Fee:</b> EGP 500 · {form.payment}
+                  <b>Fee:</b> EGP {Number(createdApp.fee).toLocaleString("en-EG")} ·{" "}
+                  {createdApp.paymentArrangement}
                 </p>
                 <p>
-                  Next: shelter staff review your application and confirm the
-                  handover appointment.
+                  Next: shelter staff review your application and send you a
+                  notification when approved.
                 </p>
                 <button
                   className="btn btn-dark"
-                  onClick={() => navigate("/owner/dashboard")}
+                  onClick={() => navigate("/owner/adoption-requests")}
                 >
-                  Go to my dashboard
+                  Track my adoption requests
                 </button>
               </div>
             )}
@@ -301,6 +322,7 @@ export function AdoptionCheckoutPage() {
                   <button
                     className="btn btn-soft"
                     onClick={() => setStep((s) => s - 1)}
+                    disabled={submitting}
                   >
                     Back
                   </button>
@@ -310,8 +332,14 @@ export function AdoptionCheckoutPage() {
                     Continue →
                   </button>
                 ) : (
-                  <button className="btn btn-dark" onClick={finish}>
-                    Submit adoption application
+                  <button
+                    className="btn btn-dark"
+                    onClick={finish}
+                    disabled={submitting}
+                  >
+                    {submitting
+                      ? "Submitting..."
+                      : "Submit adoption application"}
                   </button>
                 )}
               </div>
@@ -327,7 +355,7 @@ export function AdoptionCheckoutPage() {
             <p className="muted">{pet.temperament}</p>
             <div className="fee-row">
               <span>Processing fee</span>
-              <b>EGP 500</b>
+              <b>EGP {fee.toLocaleString("en-EG")}</b>
             </div>
           </aside>
         </div>

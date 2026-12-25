@@ -1,33 +1,51 @@
-import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { SiteShell } from "../components/layout/SiteShell.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
-import { ShieldCheck, Check } from "lucide-react";
+import { cartApi, formatEnumLabel, ordersApi, paymentsApi } from "../services/api.js";
+import { ShieldCheck, Check, CreditCard, AlertCircle } from "lucide-react";
+
 export function ShopCheckoutPage() {
   const { user } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
-  const cartKey = user?.email ? `petcare-cart-${user.email}` : "petcare-cart";
-  const cart =
-    location.state?.cart ||
-    (() => {
-      try {
-        return JSON.parse(localStorage.getItem(cartKey) || "[]");
-      } catch {
-        return [];
-      }
-    })();
+  const [cart, setCart] = useState({ items: [], totalAmount: 0, itemCount: 0 });
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
     name: user?.name || "",
-    phone: "",
+    phone: user?.phone || "",
     address: "",
-    city: "",
-    payment: "Cash on delivery",
+    city: "Cairo",
+    paymentMethod: "MOCK_CARD",
+    cardLast4: "4242",
+    simulateOutcome: "SUCCESS",
+    notes: "",
   });
-  const [done, setDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const total = cart.reduce((s, p) => s + p.price, 0);
-  function submit() {
+  const [result, setResult] = useState(null);
+
+  const loadCart = useCallback(async () => {
+    if (!user || user.role !== "Pet Owner") {
+      setLoading(false);
+      return;
+    }
+    try {
+      setLoading(true);
+      const data = await cartApi.get();
+      setCart(data.cart || { items: [], totalAmount: 0, itemCount: 0 });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load cart");
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadCart();
+  }, [loadCart]);
+
+  async function submit() {
+    setError("");
     if (
       !form.name.trim() ||
       !form.phone.trim() ||
@@ -37,25 +55,63 @@ export function ShopCheckoutPage() {
       setError("Please complete all delivery details.");
       return;
     }
-    const record = {
-      id: "PP-" + Date.now().toString().slice(-7),
-      customerEmail: user.email,
-      items: cart,
-      ...form,
-      total,
-      status: "Demo order placed",
-      createdAt: new Date().toISOString(),
-    };
-    const orders = JSON.parse(
-      localStorage.getItem("petcare-demo-orders") || "[]",
-    );
-    localStorage.setItem(
-      "petcare-demo-orders",
-      JSON.stringify([record, ...orders]),
-    );
-    localStorage.setItem(cartKey, "[]");
-    setDone(true);
+
+    setSubmitting(true);
+    try {
+      const orderRes = await ordersApi.create({
+        customerName: form.name,
+        phone: form.phone,
+        address: form.address,
+        city: form.city,
+        paymentMethod: form.paymentMethod,
+        notes: form.notes,
+      });
+
+      let order = orderRes.order;
+      let payment = null;
+
+      if (
+        form.paymentMethod === "MOCK_CARD" ||
+        form.paymentMethod === "MOCK_WALLET"
+      ) {
+        const payRes = await paymentsApi.processMock({
+          orderId: order.id,
+          method: form.paymentMethod,
+          cardLast4:
+            form.paymentMethod === "MOCK_CARD" ? form.cardLast4 : undefined,
+          simulateOutcome: form.simulateOutcome,
+        });
+        payment = payRes.payment;
+        order = payRes.order;
+      }
+
+      setResult({ order, payment });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Checkout failed");
+    } finally {
+      setSubmitting(false);
+    }
   }
+
+  async function retryMockPayment() {
+    if (!result?.order) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      const payRes = await paymentsApi.processMock({
+        orderId: result.order.id,
+        method: "MOCK_CARD",
+        cardLast4: "4242",
+        simulateOutcome: "SUCCESS",
+      });
+      setResult({ order: payRes.order, payment: payRes.payment });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Retry failed");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (!user || user.role !== "Pet Owner")
     return (
       <SiteShell>
@@ -73,7 +129,8 @@ export function ShopCheckoutPage() {
         </section>
       </SiteShell>
     );
-  if (!cart.length && !done)
+
+  if (!loading && !cart.items.length && !result)
     return (
       <SiteShell>
         <section className="section container">
@@ -86,40 +143,83 @@ export function ShopCheckoutPage() {
         </section>
       </SiteShell>
     );
+
+  const isMockOnline =
+    form.paymentMethod === "MOCK_CARD" || form.paymentMethod === "MOCK_WALLET";
+  const paymentFailed = result?.payment?.status === "FAILED";
+
   return (
     <SiteShell>
       <section className="page-hero">
         <div className="container">
           <span className="eyebrow">PETCARE HUB CHECKOUT</span>
-          <h1>{done ? "Order confirmed" : "Delivery & payment"}</h1>
+          <h1>
+            {result
+              ? paymentFailed
+                ? "Order placed — Payment declined"
+                : "Order confirmed"
+              : "Delivery & Mock Payment"}
+          </h1>
           <p>
-            {done
-              ? "Your demo order has been saved."
-              : "A few details and your pet essentials are on their way."}
+            {result
+              ? `Order #${result.order.orderNumber} is saved in PostgreSQL.`
+              : "Complete delivery details and choose your payment method."}
           </p>
         </div>
       </section>
       <section className="section container">
         <div className="adoption-layout">
           <main className="panel adoption-form">
-            {done ? (
+            {result ? (
               <div className="success-panel">
-                <Check size={35} />
-                <h2>Thank you for your order!</h2>
+                {paymentFailed ? (
+                  <AlertCircle size={35} />
+                ) : (
+                  <Check size={35} />
+                )}
+                <h2>
+                  {paymentFailed
+                    ? "Simulated payment was declined"
+                    : "Thank you for your order!"}
+                </h2>
                 <p>
-                  Your demo order was saved locally. No real payment or delivery
-                  request was made.
+                  <b>Order Number:</b> {result.order.orderNumber} ·{" "}
+                  <span className="pill">
+                    {formatEnumLabel(result.order.status)}
+                  </span>
                 </p>
-                <button
-                  className="btn btn-dark"
-                  onClick={() => navigate("/owner/dashboard")}
-                >
-                  Go to my dashboard
-                </button>
+                <p>
+                  <b>Total:</b> EGP{" "}
+                  {Number(result.order.totalAmount).toLocaleString("en-EG")}
+                </p>
+                {result.payment && (
+                  <p>
+                    <b>Mock Payment Ref:</b> {result.payment.transactionRef} ·{" "}
+                    <b>Status:</b> {formatEnumLabel(result.payment.status)}
+                  </p>
+                )}
+                {error && <p className="form-error">{error}</p>}
+                <div className="flow-actions">
+                  {paymentFailed && (
+                    <button
+                      className="btn btn-dark"
+                      disabled={submitting}
+                      onClick={retryMockPayment}
+                    >
+                      {submitting ? "Processing..." : "Retry Mock Payment (Succeed)"}
+                    </button>
+                  )}
+                  <button
+                    className="btn btn-soft"
+                    onClick={() => navigate("/owner/dashboard")}
+                  >
+                    Go to my dashboard
+                  </button>
+                </div>
               </div>
             ) : (
               <>
-                <h2>Delivery information</h2>
+                <h2>Delivery &amp; payment information</h2>
                 <div className="form-stack">
                   {[
                     ["name", "Full name"],
@@ -142,38 +242,86 @@ export function ShopCheckoutPage() {
                     Payment method
                     <select
                       className="field"
-                      value={form.payment}
+                      value={form.paymentMethod}
                       onChange={(e) =>
-                        setForm((v) => ({ ...v, payment: e.target.value }))
+                        setForm((v) => ({
+                          ...v,
+                          paymentMethod: e.target.value,
+                        }))
                       }
                     >
-                      <option>Cash on delivery</option>
-                      <option>Pay at pickup</option>
+                      <option value="MOCK_CARD">
+                        Mock Card Payment (Instant test gateway)
+                      </option>
+                      <option value="MOCK_WALLET">
+                        Mock Mobile Wallet (Instant test gateway)
+                      </option>
+                      <option value="CASH_ON_DELIVERY">Cash on delivery</option>
+                      <option value="PAY_AT_PICKUP">Pay at pickup</option>
                     </select>
                   </label>
+                  {isMockOnline && (
+                    <div className="review-block">
+                      <h3>
+                        <CreditCard size={16} style={{ verticalAlign: "-2px" }} />{" "}
+                        Mock Payment Simulator
+                      </h3>
+                      <label className="form-label">
+                        Test outcome
+                        <select
+                          className="field"
+                          value={form.simulateOutcome}
+                          onChange={(e) =>
+                            setForm((v) => ({
+                              ...v,
+                              simulateOutcome: e.target.value,
+                              cardLast4:
+                                e.target.value === "FAIL" ? "0000" : "4242",
+                            }))
+                          }
+                        >
+                          <option value="SUCCESS">
+                            Approve mock payment (Card •••• 4242)
+                          </option>
+                          <option value="FAIL">
+                            Simulate declined payment (Card •••• 0000)
+                          </option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
                 </div>
                 {error && <p className="form-error">{error}</p>}
                 <div className="notice">
-                  <ShieldCheck size={18} /> Frontend demo checkout. No card
-                  details are requested and no real payment is processed.
+                  <ShieldCheck size={18} /> Safe Mock Payment engine: records
+                  real orders, decrements inventory atomically, and generates a
+                  mock transaction reference without collecting real card data.
                 </div>
-                <button className="btn btn-dark" onClick={submit}>
-                  Place demo order · EGP {total.toLocaleString("en-EG")}
+                <button
+                  className="btn btn-dark"
+                  disabled={submitting || loading}
+                  onClick={submit}
+                >
+                  {submitting
+                    ? "Processing order..."
+                    : `Place order · EGP ${Number(cart.totalAmount).toLocaleString("en-EG")}`}
                 </button>
               </>
             )}
           </main>
           <aside className="panel adoption-summary">
             <h3>Order summary</h3>
-            {cart.map((p, i) => (
-              <div className="list-row" key={i}>
-                <span>{p.name}</span>
-                <b>EGP {p.price.toLocaleString("en-EG")}</b>
+            {cart.items.map((item) => (
+              <div className="list-row" key={item.id}>
+                <span>
+                  {item.product?.name} × {item.quantity}
+                </span>
+                <b>EGP {Number(item.lineTotal).toLocaleString("en-EG")}</b>
               </div>
             ))}
             <div className="fee-row">
               <b>Total</b>
-              <b>EGP {total.toLocaleString("en-EG")}</b>
+              <b>EGP {Number(cart.totalAmount).toLocaleString("en-EG")}</b>
             </div>
           </aside>
         </div>

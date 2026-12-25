@@ -24,7 +24,7 @@ export function DashboardLayout({ title, subtitle, children }) {
             <h1>{title}</h1>
             <p className="muted">{subtitle}</p>
           </div>
-          <span className="pill">Demo mode</span>
+          <span className="pill">Live API · PostgreSQL</span>
         </div>
         {children}
       </main>
