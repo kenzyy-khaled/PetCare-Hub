@@ -4,6 +4,8 @@ import cors from 'cors';
 import { db } from './prisma/db.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import { authenticateToken } from './modules/auth/auth.middleware.js';
+import { authorizeRoles } from './modules/auth/auth.middleware.js';
+import petsRoutes from './modules/pets/pets.routes.js';
 
 const app = express();
 
@@ -12,13 +14,29 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: '1mb' }));
+
 app.use('/api/auth', authRoutes);
+app.use('/api/pets', petsRoutes);
+
+// Protected route: any authenticated user
 app.get('/api/protected', authenticateToken, (req, res) => {
   res.json({
     message: 'Access granted',
     user: (req as any).user,
   });
 });
+
+// Admin-only route
+app.get(
+  '/api/admin/test',
+  authenticateToken,
+  authorizeRoles('ADMINISTRATOR'),
+  (_req, res) => {
+    res.json({
+      message: 'Welcome Administrator',
+    });
+  }
+);
 
 app.get('/api/health', (_req, res) => {
   res.status(200).json({
