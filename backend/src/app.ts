@@ -6,6 +6,8 @@ import { db } from './prisma/db.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import petsRoutes from './modules/pets/pets.routes.js';
 import medicalRecordsRoutes from './modules/medical-records/medical-records.routes.js';
+import notificationsRoutes from './modules/notifications/notifications.routes.js';
+import adoptionRoutes from './modules/adoption/adoption.routes.js';
 
 import {
   authenticateToken,
@@ -26,6 +28,8 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/pets', petsRoutes);
   app.use('/api/medical-records', medicalRecordsRoutes);
+  app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/adoption', adoptionRoutes);
 
   // Protected route: any authenticated user
   app.get('/api/protected', authenticateToken, (req, res) => {
