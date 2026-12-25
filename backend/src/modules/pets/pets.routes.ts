@@ -1,5 +1,14 @@
+
 import { Router } from 'express';
-import { addPet, getPets } from './pets.controller.js';
+
+import {
+  addPet,
+  getPets,
+  getPetByIdController,
+  updatePetController,
+  deletePetController,
+} from './pets.controller.js';
+
 import {
   authenticateToken,
   authorizeRoles,
@@ -15,12 +24,36 @@ router.post(
   addPet
 );
 
-// Get all pets of the logged-in owner
+// Get all pets
 router.get(
   '/',
   authenticateToken,
   authorizeRoles('PET_OWNER'),
   getPets
+);
+
+// Get a specific pet
+router.get(
+  '/:id',
+  authenticateToken,
+  authorizeRoles('PET_OWNER'),
+  getPetByIdController
+);
+
+// Update a specific pet
+router.put(
+  '/:id',
+  authenticateToken,
+  authorizeRoles('PET_OWNER'),
+  updatePetController
+);
+
+// Delete a specific pet
+router.delete(
+  '/:id',
+  authenticateToken,
+  authorizeRoles('PET_OWNER'),
+  deletePetController
 );
 
 export default router;

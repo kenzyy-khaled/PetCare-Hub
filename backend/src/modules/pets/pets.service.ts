@@ -1,3 +1,4 @@
+
 import { db } from '../../prisma/db.js';
 
 interface CreatePetInput {
@@ -14,6 +15,8 @@ interface CreatePetInput {
   notes?: string;
   imageUrl?: string;
 }
+
+type UpdatePetInput = Partial<CreatePetInput>;
 
 // Create a new pet
 export async function createPet(
@@ -38,7 +41,7 @@ export async function createPet(
     }
   }
 
-  const pet = await db.orm.public.Pet.create({
+  return await db.orm.public.Pet.create({
     name,
     species,
     breed,
@@ -53,15 +56,107 @@ export async function createPet(
     imageUrl: input.imageUrl?.trim() || null,
     ownerId,
   });
-
-  return pet;
 }
 
 // Get all pets belonging to the logged-in owner
 export async function getMyPets(ownerId: number) {
-  const pets = await db.orm.public.Pet
+  return await db.orm.public.Pet
     .where((pet) => pet.ownerId.eq(ownerId))
     .all();
+}
 
-  return pets;
+// Get a specific pet belonging to the logged-in owner
+export async function getPetById(
+  petId: number,
+  ownerId: number
+) {
+  const pet = await db.orm.public.Pet
+    .where((pet) => pet.id.eq(petId))
+    .first();
+
+  if (!pet || pet.ownerId !== ownerId) {
+    return null;
+  }
+
+  return pet;
+}
+
+// Update a pet belonging to the logged-in owner
+export async function updatePet(
+  petId: number,
+  ownerId: number,
+  input: UpdatePetInput
+) {
+  const existingPet = await getPetById(petId, ownerId);
+
+  if (!existingPet) {
+    return null;
+  }
+
+  const data: Record<string, unknown> = {};
+
+  const stringFields = [
+    'name',
+    'species',
+    'breed',
+    'sex',
+    'weight',
+    'color',
+    'allergies',
+    'medicalNotes',
+    'vaccinationStatus',
+    'notes',
+    'imageUrl',
+  ] as const;
+
+  for (const field of stringFields) {
+    const value = input[field];
+
+    if (value !== undefined) {
+      const trimmed = value.trim();
+
+      if (['name', 'species', 'breed'].includes(field) && !trimmed) {
+        throw new Error(`${field} cannot be empty`);
+      }
+
+      data[field] = trimmed || null;
+    }
+  }
+
+  if (input.birthDate !== undefined) {
+    if (input.birthDate === '') {
+      data.birthDate = null;
+    } else {
+      const birthDate = new Date(input.birthDate);
+
+      if (Number.isNaN(birthDate.getTime())) {
+        throw new Error('Invalid birth date');
+      }
+
+      data.birthDate = birthDate;
+    }
+  }
+
+  if (Object.keys(data).length === 0) {
+    throw new Error('No fields provided to update');
+  }
+
+ return await db.orm.public.Pet
+  .where((pet) => pet.id.eq(petId))
+  .updateFirst(data as any);
+}
+// Delete a pet belonging to the logged-in owner
+export async function deletePet(
+  petId: number,
+  ownerId: number
+) {
+  const existingPet = await getPetById(petId, ownerId);
+
+  if (!existingPet) {
+    return null;
+  }
+
+  return await db.orm.public.Pet
+    .where((pet) => pet.id.eq(petId))
+    .deleteFirst();
 }
