@@ -12,10 +12,10 @@ import marketplaceRoutes from './modules/marketplace/marketplace.routes.js';
 import cartRoutes from './modules/cart/cart.routes.js';
 import ordersRoutes from './modules/orders/orders.routes.js';
 import paymentsRoutes from './modules/payments/payments.routes.js';
+import adminRoutes from './modules/admin/admin.routes.js';
 
 import {
   authenticateToken,
-  authorizeRoles,
 } from './modules/auth/auth.middleware.js';
 
 export function createApp() {
@@ -38,6 +38,7 @@ export function createApp() {
   app.use('/api/cart', cartRoutes);
   app.use('/api/orders', ordersRoutes);
   app.use('/api/payments', paymentsRoutes);
+  app.use('/api/admin', adminRoutes);
 
   // Protected route: any authenticated user
   app.get('/api/protected', authenticateToken, (req, res) => {
@@ -46,18 +47,6 @@ export function createApp() {
       user: (req as any).user,
     });
   });
-
-  // Admin-only route
-  app.get(
-    '/api/admin/test',
-    authenticateToken,
-    authorizeRoles('ADMINISTRATOR'),
-    (_req, res) => {
-      res.json({
-        message: 'Welcome Administrator',
-      });
-    }
-  );
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({

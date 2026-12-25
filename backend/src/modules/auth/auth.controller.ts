@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 import { loginUser, registerUser } from './auth.service.js';
+import { AppError } from '../../utils/http.js';
 
 export async function register(req: Request, res: Response) {
   try {
-    const { name, email, password, phone } = req.body;
+    const { name, email, password, phone, role } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -16,6 +17,7 @@ export async function register(req: Request, res: Response) {
       email,
       password,
       phone,
+      role,
     });
 
     return res.status(201).json({
@@ -23,6 +25,10 @@ export async function register(req: Request, res: Response) {
       user,
     });
   } catch (error) {
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
+
     const message =
       error instanceof Error ? error.message : 'Registration failed';
 

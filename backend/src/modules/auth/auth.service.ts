@@ -1,12 +1,29 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { db } from '../../prisma/db.js';
+import { AppError } from '../../utils/http.js';
+
+type SelfRegistrableRole =
+  | 'PET_OWNER'
+  | 'VETERINARIAN'
+  | 'SHELTER_STAFF'
+  | 'PET_SHOP_OWNER'
+  | 'SERVICE_PROVIDER';
+
+const SELF_REGISTRABLE_ROLES: SelfRegistrableRole[] = [
+  'PET_OWNER',
+  'VETERINARIAN',
+  'SHELTER_STAFF',
+  'PET_SHOP_OWNER',
+  'SERVICE_PROVIDER',
+];
 
 interface RegisterInput {
   name: string;
   email: string;
   password: string;
   phone?: string;
+  role?: string;
 }
 
 export async function registerUser(input: RegisterInput) {
@@ -29,6 +46,18 @@ export async function registerUser(input: RegisterInput) {
     throw new Error('Email is already registered');
   }
 
+  let role: SelfRegistrableRole = 'PET_OWNER';
+  if (input.role !== undefined && input.role !== '') {
+    const normalizedRole = input.role.trim().toUpperCase();
+    if (normalizedRole === 'ADMINISTRATOR') {
+      throw new AppError(403, 'Cannot self-register as ADMINISTRATOR');
+    }
+    if (!SELF_REGISTRABLE_ROLES.includes(normalizedRole as SelfRegistrableRole)) {
+      throw new AppError(400, 'Invalid account role');
+    }
+    role = normalizedRole as SelfRegistrableRole;
+  }
+
   const hashedPassword = await bcrypt.hash(input.password, 12);
 
   const user = await db.orm.public.User.create({
@@ -36,7 +65,7 @@ export async function registerUser(input: RegisterInput) {
     email,
     password: hashedPassword,
     phone: input.phone?.trim() || null,
-    role: 'PET_OWNER',
+    role,
     status: 'ACTIVE',
   });
 
