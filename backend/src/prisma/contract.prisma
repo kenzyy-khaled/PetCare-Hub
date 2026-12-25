@@ -1,4 +1,3 @@
-
 // use prisma-8
 
 capabilities {
@@ -20,25 +19,86 @@ enum AccountStatus {
   SUSPENDED
 }
 
+enum AdoptionListingStatus {
+  AVAILABLE
+  ON_HOLD
+  ADOPTED
+  PENDING_MODERATION
+  REJECTED
+}
+
+enum AdoptionApplicationStatus {
+  SUBMITTED
+  IN_REVIEW
+  APPROVED
+  DECLINED
+  RESCHEDULE_PROPOSED
+  CONFIRMED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  READY_TO_SHIP
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+  PAY_AT_PICKUP
+  MOCK_CARD
+  MOCK_WALLET
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum NotificationType {
+  ADOPTION_APPLICATION
+  ADOPTION_STATUS
+  ORDER_PLACED
+  ORDER_STATUS
+  PAYMENT_UPDATE
+  INVENTORY_ALERT
+  ADMIN_NOTICE
+  SYSTEM
+}
+
 model User {
-  id        Int           @id @default(autoincrement())
-  name      String
-  email     String        @unique
-  password  String
-  phone     String?
-  role      UserRole      @default(PET_OWNER)
-  status    AccountStatus @default(ACTIVE)
+  id                           Int                   @id @default(autoincrement())
+  name                         String
+  email                        String                @unique
+  password                     String
+  phone                        String?
+  role                         UserRole              @default(PET_OWNER)
+  status                       AccountStatus         @default(ACTIVE)
 
-  pets      Pet[]
+  pets                         Pet[]
+  medicalRecordsAsVeterinarian MedicalRecord[]       @relation("MedicalRecordVeterinarian")
 
-  medicalRecordsAsVeterinarian MedicalRecord[] @relation("MedicalRecordVeterinarian")
+  adoptionListings             AdoptionListing[]     @relation("ShelterListings")
+  adoptionApplications         AdoptionApplication[] @relation("ApplicantAdoptionApplications")
+  reviewedAdoptionApplications AdoptionApplication[] @relation("ReviewedAdoptionApplications")
+  petShops                     PetShop[]             @relation("UserPetShops")
+  cart                         ShoppingCart?
+  orders                       Order[]               @relation("CustomerOrders")
+  payments                     Payment[]             @relation("UserPayments")
+  notifications                Notification[]        @relation("UserNotifications")
 
-  createdAt DateTime      @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+  createdAt                    DateTime              @default(now()) @onCreate(now())
+  updatedAt                    temporal.UpdatedAt
 }
 
 model Pet {
-  id                Int      @id @default(autoincrement())
+  id                Int             @id @default(autoincrement())
   name              String
   species           String
   breed             String
@@ -48,38 +108,274 @@ model Pet {
   color             String?
   allergies         String?
   medicalNotes      String?
-  vaccinationStatus String   @default("Not recorded")
+  vaccinationStatus String          @default("Not recorded")
   notes             String?
   imageUrl          String?
 
   ownerId           Int
-  owner             User     @relation(fields: [ownerId], references: [id])
+  owner             User            @relation(fields: [ownerId], references: [id])
 
   medicalRecords    MedicalRecord[]
 
-  createdAt         DateTime @default(now()) @onCreate(now())
+  createdAt         DateTime        @default(now()) @onCreate(now())
   updatedAt         temporal.UpdatedAt
 }
 
 model MedicalRecord {
-  id              Int      @id @default(autoincrement())
+  id             Int      @id @default(autoincrement())
 
-  petId           Int
-  pet             Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  petId          Int
+  pet            Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
 
-  veterinarianId  Int?
-  veterinarian    User?    @relation("MedicalRecordVeterinarian", fields: [veterinarianId], references: [id], onDelete: SetNull)
+  veterinarianId Int?
+  veterinarian   User?    @relation("MedicalRecordVeterinarian", fields: [veterinarianId], references: [id], onDelete: SetNull)
 
-  diagnosis       String
-  symptoms        String?
-  treatment       String?
-  prescription    String?
-  notes           String?
-  visitDate       DateTime @default(now())
+  diagnosis      String
+  symptoms       String?
+  treatment      String?
+  prescription   String?
+  notes          String?
+  visitDate      DateTime @default(now())
 
-  createdAt       DateTime @default(now()) @onCreate(now())
-  updatedAt       temporal.UpdatedAt
+  createdAt      DateTime @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
 
   @@index([petId])
   @@index([veterinarianId])
+}
+
+model AdoptionListing {
+  id             Int                   @id @default(autoincrement())
+  name           String
+  species        String
+  breed          String
+  age            String
+  sex            String?
+  healthStatus   String                @default("Healthy & Vaccinated")
+  temperament    String?
+  description    String?
+  imageUrl       String?
+  cardColor      String?
+  adoptionFee    Decimal(as: string, precision: 10, scale: 2) @default(500.00)
+  status         AdoptionListingStatus @default(AVAILABLE)
+
+  shelterStaffId Int
+  shelterStaff   User                  @relation("ShelterListings", fields: [shelterStaffId], references: [id], onDelete: Cascade)
+
+  applications   AdoptionApplication[]
+
+  createdAt      DateTime              @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+
+  @@index([shelterStaffId])
+  @@index([status])
+  @@index([species])
+}
+
+model AdoptionApplication {
+  id                     Int                       @id @default(autoincrement())
+
+  listingId              Int
+  listing                AdoptionListing           @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  applicantId            Int
+  applicant              User                      @relation("ApplicantAdoptionApplications", fields: [applicantId], references: [id], onDelete: Cascade)
+
+  fullName               String
+  email                  String
+  phone                  String
+  address                String
+  city                   String
+  homeType               String
+  experience             String
+  collectionDate         String
+  proposedCollectionDate String?
+  paymentArrangement     String                    @default("Pay on collection")
+  notes                  String?
+  reviewNotes            String?
+  fee                    Decimal(as: string, precision: 10, scale: 2) @default(500.00)
+  status                 AdoptionApplicationStatus @default(SUBMITTED)
+
+  reviewedById           Int?
+  reviewedBy             User?                     @relation("ReviewedAdoptionApplications", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  createdAt              DateTime                  @default(now()) @onCreate(now())
+  updatedAt              temporal.UpdatedAt
+
+  @@index([listingId])
+  @@index([applicantId])
+  @@index([reviewedById])
+  @@index([status])
+}
+
+model PetShop {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  phone       String?
+  address     String?
+  city        String?
+  isActive    Boolean   @default(true)
+
+  ownerId     Int
+  owner       User      @relation("UserPetShops", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  products    Product[]
+
+  createdAt   DateTime  @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+
+  @@index([ownerId])
+}
+
+model Product {
+  id          Int         @id @default(autoincrement())
+
+  shopId      Int
+  shop        PetShop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  name        String
+  category    String
+  description String?
+  price       Decimal(as: string, precision: 10, scale: 2)
+  stock       Int         @default(0)
+  soldCount   Int         @default(0)
+  imageUrl    String?
+  isActive    Boolean     @default(true)
+  isApproved  Boolean     @default(true)
+
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+
+  createdAt   DateTime    @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+
+  @@index([shopId])
+  @@index([category])
+  @@index([isActive])
+}
+
+model ShoppingCart {
+  id        Int        @id @default(autoincrement())
+
+  userId    Int        @unique
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  items     CartItem[]
+
+  createdAt DateTime   @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}
+
+model CartItem {
+  id        Int          @id @default(autoincrement())
+
+  cartId    Int
+  cart      ShoppingCart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  productId Int
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  quantity  Int          @default(1)
+
+  createdAt DateTime     @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@unique([cartId, productId])
+  @@index([cartId])
+  @@index([productId])
+}
+
+model Order {
+  id            Int           @id @default(autoincrement())
+  orderNumber   String        @unique
+
+  customerId    Int
+  customer      User          @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Cascade)
+
+  status        OrderStatus   @default(PENDING)
+  totalAmount   Decimal(as: string, precision: 10, scale: 2)
+  currency      String        @default("EGP")
+  customerName  String
+  phone         String
+  address       String
+  city          String
+  paymentMethod PaymentMethod @default(CASH_ON_DELIVERY)
+  notes         String?
+
+  items         OrderItem[]
+  payments      Payment[]
+
+  createdAt     DateTime      @default(now()) @onCreate(now())
+  updatedAt     temporal.UpdatedAt
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model OrderItem {
+  id          Int      @id @default(autoincrement())
+
+  orderId     Int
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId   Int?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  shopId      Int?
+  productName String
+  unitPrice   Decimal(as: string, precision: 10, scale: 2)
+  quantity    Int
+  subtotal    Decimal(as: string, precision: 10, scale: 2)
+
+  createdAt   DateTime @default(now()) @onCreate(now())
+
+  @@index([orderId])
+  @@index([productId])
+  @@index([shopId])
+}
+
+model Payment {
+  id             Int           @id @default(autoincrement())
+
+  orderId        Int
+  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  userId         Int
+  user           User          @relation("UserPayments", fields: [userId], references: [id], onDelete: Cascade)
+
+  amount         Decimal(as: string, precision: 10, scale: 2)
+  currency       String        @default("EGP")
+  method         PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  transactionRef String        @unique
+  cardLast4      String?
+  failureReason  String?
+  paidAt         DateTime?
+
+  createdAt      DateTime      @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+}
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+
+  userId    Int
+  user      User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  type      NotificationType @default(SYSTEM)
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+
+  createdAt DateTime         @default(now()) @onCreate(now())
+
+  @@index([userId])
+  @@index([userId, isRead])
 }

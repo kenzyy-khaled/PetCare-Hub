@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test tests/integration/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "seed": "tsx src/prisma/seed.ts",
     "postinstall": "prisma skills sync || exit 0",
     "contract:emit": "prisma contract emit",
     "dev": "tsx watch src/server.ts",
