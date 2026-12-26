@@ -18,12 +18,29 @@ import {
   authenticateToken,
 } from './modules/auth/auth.middleware.js';
 
+const configuredOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const LOCAL_DEV_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
 export function createApp() {
   const app = express();
 
   app.use(
     cors({
-      origin: process.env.CLIENT_URL || 'http://localhost:5173',
+      origin(origin, callback) {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        const isConfigured = configuredOrigins.includes(origin);
+        const isLocalDev =
+          process.env.NODE_ENV !== 'production' &&
+          LOCAL_DEV_ORIGIN_RE.test(origin);
+        callback(null, isConfigured || isLocalDev);
+      },
     })
   );
 

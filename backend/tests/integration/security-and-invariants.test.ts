@@ -304,4 +304,45 @@ describe('Security, Concurrency & State Invariants (Final Review Fixes)', () => 
     });
     assert.equal(afterSuspend.status, 403);
   });
+
+  it('allows local Vite fallback origins in dev CORS while blocking untrusted external origins', async () => {
+    const allowedLocal = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:5174',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type',
+      },
+    });
+    assert.equal(
+      allowedLocal.headers.get('access-control-allow-origin'),
+      'http://localhost:5174'
+    );
+
+    const allowedPrimary = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:5173',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type',
+      },
+    });
+    assert.equal(
+      allowedPrimary.headers.get('access-control-allow-origin'),
+      'http://localhost:5173'
+    );
+
+    const blockedExternal = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://evil.example',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type',
+      },
+    });
+    assert.equal(
+      blockedExternal.headers.get('access-control-allow-origin'),
+      null
+    );
+  });
 });
