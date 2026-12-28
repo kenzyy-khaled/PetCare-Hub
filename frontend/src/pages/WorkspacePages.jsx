@@ -1096,6 +1096,7 @@ export function ShopProductsPage() {
     name: "",
     category: "Dogs",
     description: "",
+    imageUrl: "",
     price: "",
     stock: "15",
   });
@@ -1147,7 +1148,7 @@ export function ShopProductsPage() {
         price: Number(form.price),
         stock: Number(form.stock),
       });
-      setForm({ name: "", category: "Dogs", description: "", price: "", stock: "15" });
+      setForm({ name: "", category: "Dogs", description: "", imageUrl: "", price: "", stock: "15" });
       setShowForm(false);
       setNotice("Product added to catalog!");
       await loadInventory();
@@ -1228,6 +1229,15 @@ export function ShopProductsPage() {
           />
           <input
             className="field"
+            type="url"
+            placeholder="Product image URL (optional)"
+            value={form.imageUrl}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, imageUrl: e.target.value }))
+            }
+          />
+          <input
+            className="field"
             type="number"
             min="1"
             step="0.01"
@@ -1299,6 +1309,7 @@ export function ShopProductsPage() {
               </button>
             </div>
           </>
+
         )}
       </Rows>
     </DashboardLayout>
@@ -1501,7 +1512,7 @@ export function OwnerServiceBookingsPage() {
         {mine.length ? (
           mine.map((b) => (
             <article className="panel appointment-card" key={b.id}>
-              <div className="service-emoji">{b.service?.emoji || "🐾"}</div>
+
               <div className="appointment-info">
                 <b>
                   {b.service?.name || "Pet Service"} · EGP{" "}
@@ -1697,7 +1708,7 @@ export function ProviderServicesPage() {
             <>
               <div>
                 <b>
-                  {s.emoji} {s.name}
+                  {s.name}
                 </b>
                 <small>{s.category}</small>
               </div>
@@ -1719,6 +1730,7 @@ export function ProviderServicesPage() {
                 </button>
               </div>
             </>
+
           )}
         </Rows>
       ) : (

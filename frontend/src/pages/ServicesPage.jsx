@@ -147,7 +147,7 @@ export function ServicesPage() {
           <div className="card-grid service-grid">
             {services.map((s) => (
               <article className={"color-card " + (s.cardBg || "bg-green")} key={s.id}>
-                <div className="service-emoji">{s.emoji || "🐾"}</div>
+
                 <h3>{s.name}</h3>
                 <p>{s.description}</p>
                 <div className="service-bottom">
