@@ -4,6 +4,7 @@ import { Router } from 'express';
 import {
   addMedicalRecord,
   getPetMedicalRecordsController,
+  getVetMedicalRecordsController,
   getMedicalRecordByIdController,
 } from './medical-records.controller.js';
 
@@ -22,11 +23,19 @@ router.post(
   addMedicalRecord
 );
 
-// Pet owner gets all medical records for their pet
+// Veterinarian / Admin gets authored medical records (before /:id!)
+router.get(
+  '/vet',
+  authenticateToken,
+  authorizeRoles('VETERINARIAN', 'ADMINISTRATOR'),
+  getVetMedicalRecordsController
+);
+
+// Pet owner (own pet) or Veterinarian/Admin gets all medical records for a pet
 router.get(
   '/pet/:petId',
   authenticateToken,
-  authorizeRoles('PET_OWNER'),
+  authorizeRoles('PET_OWNER', 'VETERINARIAN', 'ADMINISTRATOR'),
   getPetMedicalRecordsController
 );
 

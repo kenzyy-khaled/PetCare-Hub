@@ -5,6 +5,7 @@ import type { AuthRequest } from '../auth/auth.middleware.js';
 import {
   createMedicalRecord,
   getPetMedicalRecords,
+  getVetMedicalRecords,
   getMedicalRecordById,
 } from './medical-records.service.js';
 
@@ -95,7 +96,8 @@ export async function getPetMedicalRecordsController(
 
     const records = await getPetMedicalRecords(
       petId,
-      user.userId
+      user.userId,
+      user.role
     );
 
     if (!records) {
@@ -112,6 +114,30 @@ export async function getPetMedicalRecordsController(
   } catch (error) {
     console.error('Get medical records error:', error);
 
+    return res.status(500).json({
+      message: 'Failed to retrieve medical records',
+    });
+  }
+}
+
+// Get all medical records authored by veterinarian (or all for admin)
+export async function getVetMedicalRecordsController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const user = (req as AuthRequest).user;
+    if (!user) {
+      return res.status(401).json({ message: 'Authentication required' });
+    }
+    const records = await getVetMedicalRecords(user.userId, user.role);
+    return res.status(200).json({
+      message: 'Medical records retrieved successfully',
+      count: records.length,
+      records,
+    });
+  } catch (error) {
+    console.error('Get vet medical records error:', error);
     return res.status(500).json({
       message: 'Failed to retrieve medical records',
     });

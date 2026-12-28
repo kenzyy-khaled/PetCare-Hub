@@ -9,6 +9,8 @@ export type NotificationTypeValue =
   | 'ORDER_STATUS'
   | 'PAYMENT_UPDATE'
   | 'INVENTORY_ALERT'
+  | 'APPOINTMENT_UPDATE'
+  | 'SERVICE_BOOKING'
   | 'ADMIN_NOTICE'
   | 'SYSTEM';
 

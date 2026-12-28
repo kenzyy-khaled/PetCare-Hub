@@ -1,0 +1,1399 @@
+[
+  {
+    "id": "dropCheckConstraint.Notification.Notification_type_check_ca78ce93",
+    "label": "Drop check constraint \"Notification_type_check_ca78ce93\" on \"Notification\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Notification_type_check_ca78ce93",
+        "table": "Notification"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Notification_type_check_ca78ce93\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Notification_type_check_ca78ce93",
+          "public",
+          "\"public\".\"Notification\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"Notification_type_check_ca78ce93\" on \"Notification\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"Notification_type_check_ca78ce93\"",
+        "sql": "ALTER TABLE \"public\".\"Notification\" DROP CONSTRAINT \"Notification_type_check_ca78ce93\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Notification_type_check_ca78ce93\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Notification_type_check_ca78ce93",
+          "public",
+          "\"public\".\"Notification\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Notification_type_check_ca78ce93\" on \"Notification\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.PetService",
+    "label": "Create table \"PetService\"",
+    "summary": "Creates table \"PetService\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PetService"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PetService\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PetService\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PetService\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PetService\"",
+        "sql": "CREATE TABLE \"public\".\"PetService\" (\n  \"cardBg\" text DEFAULT 'bg-green' NOT NULL,\n  \"category\" text DEFAULT 'Care' NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"description\" text NOT NULL,\n  \"emoji\" text DEFAULT '🐾' NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"isActive\" bool DEFAULT true NOT NULL,\n  \"name\" text NOT NULL,\n  \"price\" numeric(10,2) NOT NULL,\n  \"providerId\" int4 NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PetService\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PetService\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PetService\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ServiceBooking",
+    "label": "Create table \"ServiceBooking\"",
+    "summary": "Creates table \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ServiceBooking\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ServiceBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ServiceBooking\"",
+        "sql": "CREATE TABLE \"public\".\"ServiceBooking\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"notes\" text,\n  \"ownerId\" int4 NOT NULL,\n  \"petId\" int4,\n  \"priceSnapshot\" numeric(10,2) NOT NULL,\n  \"proposedDate\" text,\n  \"providerId\" int4 NOT NULL,\n  \"requestedDate\" text NOT NULL,\n  \"serviceId\" int4 NOT NULL,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"ServiceBooking_status_check_2037b504\" CHECK (\"status\" IN ('PENDING', 'CONFIRMED', 'DECLINED', 'RESCHEDULE_PROPOSED', 'CANCELLED', 'COMPLETED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ServiceBooking\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ServiceBooking\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.VetAppointment",
+    "label": "Create table \"VetAppointment\"",
+    "summary": "Creates table \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"VetAppointment\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"VetAppointment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"VetAppointment\"",
+        "sql": "CREATE TABLE \"public\".\"VetAppointment\" (\n  \"appointmentDate\" text NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"notes\" text,\n  \"ownerId\" int4 NOT NULL,\n  \"petId\" int4 NOT NULL,\n  \"proposedDate\" text,\n  \"proposedTime\" text,\n  \"reason\" text NOT NULL,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"timeSlot\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"veterinarianId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"VetAppointment_status_check_2037b504\" CHECK (\"status\" IN ('PENDING', 'CONFIRMED', 'DECLINED', 'RESCHEDULE_PROPOSED', 'CANCELLED', 'COMPLETED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"VetAppointment\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"VetAppointment\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.VetAvailability",
+    "label": "Create table \"VetAvailability\"",
+    "summary": "Creates table \"VetAvailability\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "VetAvailability"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"VetAvailability\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VetAvailability\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"VetAvailability\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"VetAvailability\"",
+        "sql": "CREATE TABLE \"public\".\"VetAvailability\" (\n  \"clinicName\" text DEFAULT 'PetCare Hub Veterinary Clinic' NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"openHours\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"veterinarianId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"VetAvailability\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"VetAvailability\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"VetAvailability\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Notification.Notification_type_check_fea0f721",
+    "label": "Add check constraint \"Notification_type_check_fea0f721\" on \"Notification\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Notification_type_check_fea0f721",
+        "table": "Notification"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Notification_type_check_fea0f721\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Notification_type_check_fea0f721",
+          "public",
+          "\"public\".\"Notification\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Notification_type_check_fea0f721\" on \"Notification\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Notification_type_check_fea0f721\"",
+        "sql": "ALTER TABLE \"public\".\"Notification\" ADD CONSTRAINT \"Notification_type_check_fea0f721\" CHECK (\"type\" IN ('ADOPTION_APPLICATION', 'ADOPTION_STATUS', 'ORDER_PLACED', 'ORDER_STATUS', 'PAYMENT_UPDATE', 'INVENTORY_ALERT', 'APPOINTMENT_UPDATE', 'SERVICE_BOOKING', 'ADMIN_NOTICE', 'SYSTEM'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Notification_type_check_fea0f721\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Notification_type_check_fea0f721",
+          "public",
+          "\"public\".\"Notification\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.VetAvailability.VetAvailability_veterinarianId_key",
+    "label": "Add unique constraint on \"VetAvailability\" (veterinarianId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "VetAvailability_veterinarianId_key",
+        "table": "VetAvailability"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"VetAvailability_veterinarianId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "VetAvailability_veterinarianId_key",
+          "public",
+          "\"public\".\"VetAvailability\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"VetAvailability_veterinarianId_key\" on \"VetAvailability\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"VetAvailability_veterinarianId_key\"",
+        "sql": "ALTER TABLE \"public\".\"VetAvailability\" ADD CONSTRAINT \"VetAvailability_veterinarianId_key\" UNIQUE (\"veterinarianId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"VetAvailability_veterinarianId_key\" exists on (veterinarianId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "VetAvailability_veterinarianId_key",
+          "public",
+          "\"public\".\"VetAvailability\"",
+          "u",
+          "[\"veterinarianId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PetService.PetService_isActive_idx_77fe3ba1",
+    "label": "Create index \"PetService_isActive_idx_77fe3ba1\" on \"PetService\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PetService_isActive_idx_77fe3ba1",
+        "table": "PetService"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PetService_isActive_idx_77fe3ba1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PetService_isActive_idx_77fe3ba1\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PetService_isActive_idx_77fe3ba1\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PetService_isActive_idx_77fe3ba1\"",
+        "sql": "CREATE INDEX \"PetService_isActive_idx_77fe3ba1\" ON \"public\".\"PetService\" (\"isActive\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PetService_isActive_idx_77fe3ba1\" exists on \"PetService\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PetService_isActive_idx_77fe3ba1\"",
+          "i",
+          "I",
+          "\"public\".\"PetService\"",
+          "btree",
+          "[\"isActive\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PetService.PetService_providerId_idx_d1904c54",
+    "label": "Create index \"PetService_providerId_idx_d1904c54\" on \"PetService\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PetService_providerId_idx_d1904c54",
+        "table": "PetService"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PetService_providerId_idx_d1904c54\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PetService_providerId_idx_d1904c54\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PetService_providerId_idx_d1904c54\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PetService_providerId_idx_d1904c54\"",
+        "sql": "CREATE INDEX \"PetService_providerId_idx_d1904c54\" ON \"public\".\"PetService\" (\"providerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PetService_providerId_idx_d1904c54\" exists on \"PetService\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PetService_providerId_idx_d1904c54\"",
+          "i",
+          "I",
+          "\"public\".\"PetService\"",
+          "btree",
+          "[\"providerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ServiceBooking.ServiceBooking_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"ServiceBooking_ownerId_idx_e2d0c1ef\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ServiceBooking_ownerId_idx_e2d0c1ef",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ServiceBooking_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ServiceBooking_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ServiceBooking_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"ServiceBooking_ownerId_idx_e2d0c1ef\" ON \"public\".\"ServiceBooking\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ServiceBooking_ownerId_idx_e2d0c1ef\" exists on \"ServiceBooking\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"public\".\"ServiceBooking\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ServiceBooking.ServiceBooking_petId_idx_2a5350a7",
+    "label": "Create index \"ServiceBooking_petId_idx_2a5350a7\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ServiceBooking_petId_idx_2a5350a7",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ServiceBooking_petId_idx_2a5350a7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_petId_idx_2a5350a7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ServiceBooking_petId_idx_2a5350a7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ServiceBooking_petId_idx_2a5350a7\"",
+        "sql": "CREATE INDEX \"ServiceBooking_petId_idx_2a5350a7\" ON \"public\".\"ServiceBooking\" (\"petId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ServiceBooking_petId_idx_2a5350a7\" exists on \"ServiceBooking\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_petId_idx_2a5350a7\"",
+          "i",
+          "I",
+          "\"public\".\"ServiceBooking\"",
+          "btree",
+          "[\"petId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ServiceBooking.ServiceBooking_providerId_idx_d1904c54",
+    "label": "Create index \"ServiceBooking_providerId_idx_d1904c54\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ServiceBooking_providerId_idx_d1904c54",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ServiceBooking_providerId_idx_d1904c54\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_providerId_idx_d1904c54\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ServiceBooking_providerId_idx_d1904c54\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ServiceBooking_providerId_idx_d1904c54\"",
+        "sql": "CREATE INDEX \"ServiceBooking_providerId_idx_d1904c54\" ON \"public\".\"ServiceBooking\" (\"providerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ServiceBooking_providerId_idx_d1904c54\" exists on \"ServiceBooking\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_providerId_idx_d1904c54\"",
+          "i",
+          "I",
+          "\"public\".\"ServiceBooking\"",
+          "btree",
+          "[\"providerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ServiceBooking.ServiceBooking_serviceId_idx_b5d9acbf",
+    "label": "Create index \"ServiceBooking_serviceId_idx_b5d9acbf\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ServiceBooking_serviceId_idx_b5d9acbf",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ServiceBooking_serviceId_idx_b5d9acbf\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_serviceId_idx_b5d9acbf\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ServiceBooking_serviceId_idx_b5d9acbf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ServiceBooking_serviceId_idx_b5d9acbf\"",
+        "sql": "CREATE INDEX \"ServiceBooking_serviceId_idx_b5d9acbf\" ON \"public\".\"ServiceBooking\" (\"serviceId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ServiceBooking_serviceId_idx_b5d9acbf\" exists on \"ServiceBooking\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_serviceId_idx_b5d9acbf\"",
+          "i",
+          "I",
+          "\"public\".\"ServiceBooking\"",
+          "btree",
+          "[\"serviceId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ServiceBooking.ServiceBooking_status_idx_e98638ab",
+    "label": "Create index \"ServiceBooking_status_idx_e98638ab\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ServiceBooking_status_idx_e98638ab",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ServiceBooking_status_idx_e98638ab\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_status_idx_e98638ab\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ServiceBooking_status_idx_e98638ab\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ServiceBooking_status_idx_e98638ab\"",
+        "sql": "CREATE INDEX \"ServiceBooking_status_idx_e98638ab\" ON \"public\".\"ServiceBooking\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ServiceBooking_status_idx_e98638ab\" exists on \"ServiceBooking\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ServiceBooking_status_idx_e98638ab\"",
+          "i",
+          "I",
+          "\"public\".\"ServiceBooking\"",
+          "btree",
+          "[\"status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.VetAppointment.VetAppointment_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"VetAppointment_ownerId_idx_e2d0c1ef\" on \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "VetAppointment_ownerId_idx_e2d0c1ef",
+        "table": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"VetAppointment_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"VetAppointment_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"VetAppointment_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"VetAppointment_ownerId_idx_e2d0c1ef\" ON \"public\".\"VetAppointment\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"VetAppointment_ownerId_idx_e2d0c1ef\" exists on \"VetAppointment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"public\".\"VetAppointment\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.VetAppointment.VetAppointment_petId_idx_2a5350a7",
+    "label": "Create index \"VetAppointment_petId_idx_2a5350a7\" on \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "VetAppointment_petId_idx_2a5350a7",
+        "table": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"VetAppointment_petId_idx_2a5350a7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_petId_idx_2a5350a7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"VetAppointment_petId_idx_2a5350a7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"VetAppointment_petId_idx_2a5350a7\"",
+        "sql": "CREATE INDEX \"VetAppointment_petId_idx_2a5350a7\" ON \"public\".\"VetAppointment\" (\"petId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"VetAppointment_petId_idx_2a5350a7\" exists on \"VetAppointment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_petId_idx_2a5350a7\"",
+          "i",
+          "I",
+          "\"public\".\"VetAppointment\"",
+          "btree",
+          "[\"petId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.VetAppointment.VetAppointment_status_idx_e98638ab",
+    "label": "Create index \"VetAppointment_status_idx_e98638ab\" on \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "VetAppointment_status_idx_e98638ab",
+        "table": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"VetAppointment_status_idx_e98638ab\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_status_idx_e98638ab\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"VetAppointment_status_idx_e98638ab\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"VetAppointment_status_idx_e98638ab\"",
+        "sql": "CREATE INDEX \"VetAppointment_status_idx_e98638ab\" ON \"public\".\"VetAppointment\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"VetAppointment_status_idx_e98638ab\" exists on \"VetAppointment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_status_idx_e98638ab\"",
+          "i",
+          "I",
+          "\"public\".\"VetAppointment\"",
+          "btree",
+          "[\"status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.VetAppointment.VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2",
+    "label": "Create index \"VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2\" on \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2",
+        "table": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2\"",
+        "sql": "CREATE INDEX \"VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2\" ON \"public\".\"VetAppointment\" (\"veterinarianId\", \"appointmentDate\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2\" exists on \"VetAppointment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2\"",
+          "i",
+          "I",
+          "\"public\".\"VetAppointment\"",
+          "btree",
+          "[\"veterinarianId\",\"appointmentDate\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.VetAppointment.VetAppointment_veterinarianId_idx_fd16cbdb",
+    "label": "Create index \"VetAppointment_veterinarianId_idx_fd16cbdb\" on \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "VetAppointment_veterinarianId_idx_fd16cbdb",
+        "table": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"VetAppointment_veterinarianId_idx_fd16cbdb\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_veterinarianId_idx_fd16cbdb\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"VetAppointment_veterinarianId_idx_fd16cbdb\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"VetAppointment_veterinarianId_idx_fd16cbdb\"",
+        "sql": "CREATE INDEX \"VetAppointment_veterinarianId_idx_fd16cbdb\" ON \"public\".\"VetAppointment\" (\"veterinarianId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"VetAppointment_veterinarianId_idx_fd16cbdb\" exists on \"VetAppointment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"VetAppointment_veterinarianId_idx_fd16cbdb\"",
+          "i",
+          "I",
+          "\"public\".\"VetAppointment\"",
+          "btree",
+          "[\"veterinarianId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PetService.PetService_providerId_fkey",
+    "label": "Add foreign key \"PetService_providerId_fkey\" on \"PetService\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PetService_providerId_fkey",
+        "table": "PetService"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PetService_providerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PetService_providerId_fkey",
+          "public",
+          "\"public\".\"PetService\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PetService_providerId_fkey\" on \"PetService\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PetService_providerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PetService\"\nADD CONSTRAINT \"PetService_providerId_fkey\"\nFOREIGN KEY (\"providerId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PetService_providerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PetService_providerId_fkey",
+          "public",
+          "\"public\".\"PetService\"",
+          "f",
+          "[\"providerId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ServiceBooking.ServiceBooking_ownerId_fkey",
+    "label": "Add foreign key \"ServiceBooking_ownerId_fkey\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ServiceBooking_ownerId_fkey",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ServiceBooking_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ServiceBooking_ownerId_fkey",
+          "public",
+          "\"public\".\"ServiceBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ServiceBooking_ownerId_fkey\" on \"ServiceBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ServiceBooking_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ServiceBooking\"\nADD CONSTRAINT \"ServiceBooking_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ServiceBooking_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ServiceBooking_ownerId_fkey",
+          "public",
+          "\"public\".\"ServiceBooking\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ServiceBooking.ServiceBooking_petId_fkey",
+    "label": "Add foreign key \"ServiceBooking_petId_fkey\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ServiceBooking_petId_fkey",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ServiceBooking_petId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ServiceBooking_petId_fkey",
+          "public",
+          "\"public\".\"ServiceBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ServiceBooking_petId_fkey\" on \"ServiceBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ServiceBooking_petId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ServiceBooking\"\nADD CONSTRAINT \"ServiceBooking_petId_fkey\"\nFOREIGN KEY (\"petId\")\nREFERENCES \"public\".\"Pet\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ServiceBooking_petId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ServiceBooking_petId_fkey",
+          "public",
+          "\"public\".\"ServiceBooking\"",
+          "f",
+          "[\"petId\"]",
+          "\"public\".\"Pet\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ServiceBooking.ServiceBooking_providerId_fkey",
+    "label": "Add foreign key \"ServiceBooking_providerId_fkey\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ServiceBooking_providerId_fkey",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ServiceBooking_providerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ServiceBooking_providerId_fkey",
+          "public",
+          "\"public\".\"ServiceBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ServiceBooking_providerId_fkey\" on \"ServiceBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ServiceBooking_providerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ServiceBooking\"\nADD CONSTRAINT \"ServiceBooking_providerId_fkey\"\nFOREIGN KEY (\"providerId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ServiceBooking_providerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ServiceBooking_providerId_fkey",
+          "public",
+          "\"public\".\"ServiceBooking\"",
+          "f",
+          "[\"providerId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ServiceBooking.ServiceBooking_serviceId_fkey",
+    "label": "Add foreign key \"ServiceBooking_serviceId_fkey\" on \"ServiceBooking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ServiceBooking_serviceId_fkey",
+        "table": "ServiceBooking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ServiceBooking_serviceId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ServiceBooking_serviceId_fkey",
+          "public",
+          "\"public\".\"ServiceBooking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ServiceBooking_serviceId_fkey\" on \"ServiceBooking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ServiceBooking_serviceId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ServiceBooking\"\nADD CONSTRAINT \"ServiceBooking_serviceId_fkey\"\nFOREIGN KEY (\"serviceId\")\nREFERENCES \"public\".\"PetService\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ServiceBooking_serviceId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ServiceBooking_serviceId_fkey",
+          "public",
+          "\"public\".\"ServiceBooking\"",
+          "f",
+          "[\"serviceId\"]",
+          "\"public\".\"PetService\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.VetAppointment.VetAppointment_ownerId_fkey",
+    "label": "Add foreign key \"VetAppointment_ownerId_fkey\" on \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "VetAppointment_ownerId_fkey",
+        "table": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"VetAppointment_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "VetAppointment_ownerId_fkey",
+          "public",
+          "\"public\".\"VetAppointment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"VetAppointment_ownerId_fkey\" on \"VetAppointment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"VetAppointment_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"VetAppointment\"\nADD CONSTRAINT \"VetAppointment_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"VetAppointment_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "VetAppointment_ownerId_fkey",
+          "public",
+          "\"public\".\"VetAppointment\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.VetAppointment.VetAppointment_petId_fkey",
+    "label": "Add foreign key \"VetAppointment_petId_fkey\" on \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "VetAppointment_petId_fkey",
+        "table": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"VetAppointment_petId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "VetAppointment_petId_fkey",
+          "public",
+          "\"public\".\"VetAppointment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"VetAppointment_petId_fkey\" on \"VetAppointment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"VetAppointment_petId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"VetAppointment\"\nADD CONSTRAINT \"VetAppointment_petId_fkey\"\nFOREIGN KEY (\"petId\")\nREFERENCES \"public\".\"Pet\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"VetAppointment_petId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "VetAppointment_petId_fkey",
+          "public",
+          "\"public\".\"VetAppointment\"",
+          "f",
+          "[\"petId\"]",
+          "\"public\".\"Pet\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.VetAppointment.VetAppointment_veterinarianId_fkey",
+    "label": "Add foreign key \"VetAppointment_veterinarianId_fkey\" on \"VetAppointment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "VetAppointment_veterinarianId_fkey",
+        "table": "VetAppointment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"VetAppointment_veterinarianId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "VetAppointment_veterinarianId_fkey",
+          "public",
+          "\"public\".\"VetAppointment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"VetAppointment_veterinarianId_fkey\" on \"VetAppointment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"VetAppointment_veterinarianId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"VetAppointment\"\nADD CONSTRAINT \"VetAppointment_veterinarianId_fkey\"\nFOREIGN KEY (\"veterinarianId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"VetAppointment_veterinarianId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "VetAppointment_veterinarianId_fkey",
+          "public",
+          "\"public\".\"VetAppointment\"",
+          "f",
+          "[\"veterinarianId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.VetAvailability.VetAvailability_veterinarianId_fkey",
+    "label": "Add foreign key \"VetAvailability_veterinarianId_fkey\" on \"VetAvailability\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "VetAvailability_veterinarianId_fkey",
+        "table": "VetAvailability"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"VetAvailability_veterinarianId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "VetAvailability_veterinarianId_fkey",
+          "public",
+          "\"public\".\"VetAvailability\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"VetAvailability_veterinarianId_fkey\" on \"VetAvailability\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"VetAvailability_veterinarianId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"VetAvailability\"\nADD CONSTRAINT \"VetAvailability_veterinarianId_fkey\"\nFOREIGN KEY (\"veterinarianId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"VetAvailability_veterinarianId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "VetAvailability_veterinarianId_fkey",
+          "public",
+          "\"public\".\"VetAvailability\"",
+          "f",
+          "[\"veterinarianId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

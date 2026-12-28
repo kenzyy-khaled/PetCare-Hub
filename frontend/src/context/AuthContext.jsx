@@ -172,6 +172,7 @@ export function AuthProvider({ children }) {
         localStorage.removeItem("PetCare Hub-demo-user");
         sessionStorage.removeItem("petcare-selected-adoption");
         sessionStorage.removeItem("petcare-pending-service");
+        sessionStorage.removeItem("petcare-pending-service-id");
         sessionStorage.removeItem("petcare-pending-service-date");
         sessionStorage.removeItem("petcare-pending-product");
         sessionStorage.removeItem("petcare-pending-product-id");

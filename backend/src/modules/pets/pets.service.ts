@@ -62,6 +62,16 @@ export async function createPet(
 export async function getMyPets(ownerId: number) {
   return await db.orm.public.Pet
     .where((pet) => pet.ownerId.eq(ownerId))
+    .orderBy((pet) => pet.createdAt.desc())
+    .all();
+}
+
+// List all patient pets for veterinarians and admins with owner details and medical records
+export async function getAllPatientPets() {
+  return await db.orm.public.Pet
+    .include('owner', (q) => q.select('id', 'name', 'email', 'phone'))
+    .include('medicalRecords', (q) => q.orderBy((r) => r.visitDate.desc()))
+    .orderBy((pet) => pet.createdAt.desc())
     .all();
 }
 
