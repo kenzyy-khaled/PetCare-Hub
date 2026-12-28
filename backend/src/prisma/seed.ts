@@ -371,7 +371,142 @@ async function seed() {
   const shelterUser = usersByEmail.get('shelter@petcarehub.demo')!;
   const shopOwner = usersByEmail.get('shop@petcarehub.demo')!;
   const petOwner = usersByEmail.get('owner@petcarehub.demo')!;
+  const vetUser = usersByEmail.get('vet@petcarehub.demo')!;
+  const providerUser = usersByEmail.get('provider@petcarehub.demo')!;
   const adminUser = usersByEmail.get('admin@petcarehub.demo')!;
+
+  // Seed default VetAvailability for Dr. Mariam Ahmed
+  const existingAvail = await db.orm.public.VetAvailability
+    .where((v) => v.veterinarianId.eq(vetUser.id))
+    .first();
+  if (!existingAvail) {
+    await db.orm.public.VetAvailability.create({
+      veterinarianId: vetUser.id,
+      clinicName: 'Dr. Mariam Ahmed · Veterinary Clinic',
+      openHours: JSON.stringify([
+        '09:00 AM',
+        '10:30 AM',
+        '12:00 PM',
+        '02:00 PM',
+        '03:30 PM',
+      ]),
+    });
+  }
+
+  // Seed 8 real PetCare Services under Service Provider
+  const seedServices = [
+    {
+      name: 'Pet Grooming',
+      category: 'Grooming',
+      description: 'Baths, brushing, nail trims and fresh little haircuts.',
+      price: '350.00',
+      emoji: '✂️',
+      cardBg: 'bg-purple',
+    },
+    {
+      name: 'Dog Walking',
+      category: 'Walking',
+      description: 'Safe daily walks, exercise and outdoor adventures.',
+      price: '200.00',
+      emoji: '🐕',
+      cardBg: 'bg-green',
+    },
+    {
+      name: 'Pet Training',
+      category: 'Training',
+      description: 'Positive, patient training for confident companions.',
+      price: '450.00',
+      emoji: '🎾',
+      cardBg: 'bg-yellow',
+    },
+    {
+      name: 'Veterinary Check-ups',
+      category: 'Health',
+      description: 'Routine wellness visits and preventive care.',
+      price: '500.00',
+      emoji: '🩺',
+      cardBg: 'bg-blue',
+    },
+    {
+      name: 'Pet Sitting',
+      category: 'Care',
+      description: 'Kind, reliable care while you are away.',
+      price: '300.00',
+      emoji: '🏡',
+      cardBg: 'bg-coral',
+    },
+    {
+      name: 'Pet Boarding',
+      category: 'Boarding',
+      description: 'A safe and cozy stay for your furry friend.',
+      price: '400.00',
+      emoji: '🛏️',
+      cardBg: 'bg-green',
+    },
+    {
+      name: 'Dental Care',
+      category: 'Health',
+      description: 'Oral hygiene support and professional cleaning.',
+      price: '350.00',
+      emoji: '🦷',
+      cardBg: 'bg-purple',
+    },
+    {
+      name: 'Small Pet Care',
+      category: 'Care',
+      description: 'Gentle care for rabbits, guinea pigs and birds.',
+      price: '250.00',
+      emoji: '🐰',
+      cardBg: 'bg-yellow',
+    },
+  ];
+
+  let servicesCreated = 0;
+  for (const svc of seedServices) {
+    const existingSvc = await db.orm.public.PetService
+      .where((s) => s.name.eq(svc.name))
+      .first();
+    if (!existingSvc) {
+      await db.orm.public.PetService.create({
+        providerId: providerUser.id,
+        ...svc,
+        isActive: true,
+      });
+      servicesCreated++;
+    }
+  }
+
+  // Seed Max the Dog + 1 clinical MedicalRecord for demo Pet Owner if no pets exist yet
+  const existingOwnerPet = await db.orm.public.Pet
+    .where((p) => p.ownerId.eq(petOwner.id))
+    .first();
+  if (!existingOwnerPet) {
+    const maxPet = await db.orm.public.Pet.create({
+      ownerId: petOwner.id,
+      name: 'Max',
+      species: 'Dog',
+      breed: 'Golden Retriever',
+      birthDate: new Date('2023-05-14'),
+      sex: 'Male',
+      weight: '26 kg',
+      color: 'Golden cream',
+      allergies: 'None known',
+      medicalNotes: 'Active, healthy adult dog. Annual booster up to date.',
+      vaccinationStatus: 'Up to date',
+      notes: 'Loves morning walks and tennis balls.',
+      imageUrl: 'https://images.unsplash.com/photo-1552053831-71594a27632d?w=700&q=85',
+    });
+
+    await db.orm.public.MedicalRecord.create({
+      petId: maxPet.id,
+      veterinarianId: vetUser.id,
+      diagnosis: 'Annual Wellness Exam & Rabies Booster',
+      symptoms: 'None — routine preventive check-up',
+      treatment: 'Administered annual DHPP + Rabies vaccination; general physical clear.',
+      prescription: 'Monthly heartworm & flea preventative chew',
+      notes: 'Next routine check-up recommended in 6 months.',
+    });
+  }
 
   // Seed default PetShop
   let shop = await db.orm.public.PetShop.where((s) => s.ownerId.eq(shopOwner.id)).first();
@@ -475,7 +610,7 @@ async function seed() {
   }
 
   console.log(
-    `Seed complete: ${demoUsers.length} demo users ensured, ${listingsCreated} adoption listings created, ${productsCreated} products created.`
+    `Seed complete: ${demoUsers.length} demo users ensured, ${listingsCreated} adoption listings created, ${productsCreated} products created, ${servicesCreated} services created.`
   );
   await db.close();
 }

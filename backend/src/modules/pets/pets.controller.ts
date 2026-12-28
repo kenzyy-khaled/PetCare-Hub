@@ -5,6 +5,7 @@ import type { AuthRequest } from '../auth/auth.middleware.js';
 import {
   createPet,
   getMyPets,
+  getAllPatientPets,
   getPetById,
   updatePet,
   deletePet,
@@ -58,6 +59,28 @@ export async function getPets(req: Request, res: Response) {
 
     return res.status(500).json({
       message: 'Failed to retrieve pets',
+    });
+  }
+}
+
+// Get all patient pets (Veterinarian / Admin)
+export async function getPatientsController(req: Request, res: Response) {
+  try {
+    const user = (req as AuthRequest).user;
+    if (!user) {
+      return res.status(401).json({ message: 'Authentication required' });
+    }
+
+    const pets = await getAllPatientPets();
+    return res.status(200).json({
+      message: 'Patients retrieved successfully',
+      count: pets.length,
+      pets,
+    });
+  } catch (error) {
+    console.error('Get patients error:', error);
+    return res.status(500).json({
+      message: 'Failed to retrieve patients',
     });
   }
 }

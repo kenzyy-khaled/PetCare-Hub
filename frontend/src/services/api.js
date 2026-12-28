@@ -90,8 +90,71 @@ export const authApi = {
 
 export const petsApi = {
   listMine: () => apiRequest("/pets"),
+  listPatients: () => apiRequest("/pets/patients"),
   create: (payload) => apiRequest("/pets", { method: "POST", body: payload }),
+  update: (id, payload) =>
+    apiRequest(`/pets/${id}`, { method: "PUT", body: payload }),
   remove: (id) => apiRequest(`/pets/${id}`, { method: "DELETE" }),
+};
+
+export const medicalRecordsApi = {
+  create: (payload) =>
+    apiRequest("/medical-records", { method: "POST", body: payload }),
+  listForPet: (petId) => apiRequest(`/medical-records/pet/${petId}`),
+  listVetRecords: () => apiRequest("/medical-records/vet"),
+};
+
+export const appointmentsApi = {
+  getAvailability: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.date) qs.set("date", params.date);
+    if (params.veterinarianId) qs.set("veterinarianId", String(params.veterinarianId));
+    const query = qs.toString();
+    return apiRequest(`/appointments/availability${query ? `?${query}` : ""}`);
+  },
+  updateAvailability: (payload) =>
+    apiRequest("/appointments/availability", { method: "PUT", body: payload }),
+  create: (payload) =>
+    apiRequest("/appointments", { method: "POST", body: payload }),
+  listMine: () => apiRequest("/appointments/my"),
+  listVet: () => apiRequest("/appointments/vet"),
+  updateStatus: (id, payload) =>
+    apiRequest(`/appointments/${id}/status`, { method: "PATCH", body: payload }),
+  respond: (id, action) =>
+    apiRequest(`/appointments/${id}/respond`, {
+      method: "PATCH",
+      body: { action },
+    }),
+};
+
+export const servicesApi = {
+  listPublic: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.category && params.category !== "All") qs.set("category", params.category);
+    if (params.search) qs.set("search", params.search);
+    const query = qs.toString();
+    return apiRequest(`/services${query ? `?${query}` : ""}`);
+  },
+  listMine: () => apiRequest("/services/my"),
+  create: (payload) =>
+    apiRequest("/services", { method: "POST", body: payload }),
+  update: (id, payload) =>
+    apiRequest(`/services/${id}`, { method: "PUT", body: payload }),
+  remove: (id) => apiRequest(`/services/${id}`, { method: "DELETE" }),
+  book: (payload) =>
+    apiRequest("/services/bookings", { method: "POST", body: payload }),
+  listMyBookings: () => apiRequest("/services/bookings/my"),
+  listProviderBookings: () => apiRequest("/services/bookings/provider"),
+  updateBookingStatus: (id, payload) =>
+    apiRequest(`/services/bookings/${id}/status`, {
+      method: "PATCH",
+      body: payload,
+    }),
+  respondBooking: (id, action) =>
+    apiRequest(`/services/bookings/${id}/respond`, {
+      method: "PATCH",
+      body: { action },
+    }),
 };
 
 export const adoptionApi = {

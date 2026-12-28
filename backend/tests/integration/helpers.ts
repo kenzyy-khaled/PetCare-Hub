@@ -91,6 +91,12 @@ export function createFixtureTracker() {
 
   async function cleanup() {
     for (const id of createdUserIds.reverse()) {
+      const userPets = await db.orm.public.Pet
+        .where((p) => p.ownerId.eq(id))
+        .all();
+      for (const pet of userPets) {
+        await db.orm.public.Pet.where((p) => p.id.eq(pet.id)).deleteFirst();
+      }
       await db.orm.public.User.where((u) => u.id.eq(id)).deleteFirst();
     }
     createdUserIds.length = 0;

@@ -1,17 +1,30 @@
 import { Link } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
-import { readOwnerPets } from "./OwnerPetsPage.jsx";
 import { DashboardLayout } from "../components/layout/DashboardLayout.jsx";
 import {
   adminApi,
   adoptionApi,
+  appointmentsApi,
   formatEnumLabel,
   marketplaceApi,
+  medicalRecordsApi,
   ordersApi,
   paymentsApi,
   petsApi,
+  servicesApi,
 } from "../services/api.js";
+
+const DEFAULT_PET_IMG =
+  "https://images.unsplash.com/photo-1552053831-71594a27632d?w=240&q=80";
+
+const ORDER_NEXT_STATUSES = {
+  PENDING: ["PROCESSING", "CANCELLED"],
+  PAID: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["READY_TO_SHIP", "CANCELLED"],
+  READY_TO_SHIP: ["SHIPPED", "CANCELLED"],
+  SHIPPED: ["DELIVERED"],
+};
 import {
   CalendarCheck,
   ClipboardList,
@@ -58,32 +71,35 @@ function Rows({ title, items }) {
 
 export function OwnerDashboard() {
   const { user } = useAuth();
-  const [pets, setPets] = useState(() => readOwnerPets(user?.email));
+  const [pets, setPets] = useState([]);
   const [orders, setOrders] = useState([]);
   const [adoptionApps, setAdoptionApps] = useState([]);
+  const [vetAppts, setVetAppts] = useState([]);
+  const [serviceBookings, setServiceBookings] = useState([]);
   const [actionMsg, setActionMsg] = useState("");
   const [error, setError] = useState("");
 
   const loadLive = useCallback(async () => {
     if (!user?.token) return;
     try {
-      const [ordersData, appsData, apiPets] = await Promise.all([
-        ordersApi.listMine().catch(() => ({ orders: [] })),
-        adoptionApi.listMyApplications().catch(() => ({ applications: [] })),
-        petsApi.listMine().catch(() => ({ pets: [] })),
-      ]);
+      const [ordersData, appsData, apiPets, apptsData, svcData] =
+        await Promise.all([
+          ordersApi.listMine().catch(() => ({ orders: [] })),
+          adoptionApi.listMyApplications().catch(() => ({ applications: [] })),
+          petsApi.listMine().catch(() => ({ pets: [] })),
+          appointmentsApi.listMine().catch(() => ({ appointments: [] })),
+          servicesApi.listMyBookings().catch(() => ({ bookings: [] })),
+        ]);
       setOrders(ordersData.orders || []);
       setAdoptionApps(appsData.applications || []);
-      if (apiPets.pets?.length) {
-        setPets(
-          apiPets.pets.map((p) => ({
-            ...p,
-            image:
-              p.imageUrl ||
-              "https://images.unsplash.com/photo-1552053831-71594a27632d?w=180&q=80",
-          }))
-        );
-      }
+      setVetAppts(apptsData.appointments || []);
+      setServiceBookings(svcData.bookings || []);
+      setPets(
+        (apiPets.pets || []).map((p) => ({
+          ...p,
+          image: p.imageUrl || DEFAULT_PET_IMG,
+        }))
+      );
     } catch {
       // ignore
     }
@@ -92,17 +108,6 @@ export function OwnerDashboard() {
   useEffect(() => {
     loadLive();
   }, [loadLive]);
-
-  let vetAppts = [],
-    serviceBookings = [];
-  try {
-    vetAppts = JSON.parse(
-      localStorage.getItem("petcare-vet-appointments") || "[]"
-    ).filter((a) => a.ownerEmail === user?.email);
-    serviceBookings = JSON.parse(
-      localStorage.getItem("petcare-service-bookings") || "[]"
-    ).filter((a) => a.ownerEmail === user?.email);
-  } catch {}
 
   async function handleCancelOrder(orderId) {
     setError("");
@@ -135,11 +140,15 @@ export function OwnerDashboard() {
 
   const appointmentRows = [
     ...vetAppts.map((a) => [
-      `${a.pet} · ${a.reason}`,
-      `${a.date} · ${a.time}`,
-      a.status,
+      `${a.pet?.name || "Pet"} · ${a.reason}`,
+      `${a.appointmentDate} · ${a.timeSlot}`,
+      formatEnumLabel(a.status),
     ]),
-    ...serviceBookings.map((a) => [a.service, `Requested ${a.date}`, a.status]),
+    ...serviceBookings.map((b) => [
+      b.service?.name || "Pet service",
+      `Requested ${b.requestedDate}`,
+      formatEnumLabel(b.status),
+    ]),
     ...adoptionApps.map((a) => [
       `Adoption: ${a.listing?.name || "Companion"}`,
       `Collection ${a.collectionDate}`,
@@ -290,12 +299,53 @@ export function OwnerDashboard() {
 }
 
 export function HealthcarePage() {
-  const { user } = useAuth();
-  const pets = readOwnerPets(user?.email);
+  const [pets, setPets] = useState([]);
+  const [recordsByPet, setRecordsByPet] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    petsApi
+      .listMine()
+      .then(async (data) => {
+        const list = data.pets || [];
+        if (!active) return;
+        setPets(list);
+        const entries = await Promise.all(
+          list.map(async (p) => {
+            try {
+              const recData = await medicalRecordsApi.listForPet(p.id);
+              return [p.id, recData.records || []];
+            } catch {
+              return [p.id, []];
+            }
+          })
+        );
+        if (active) {
+          setRecordsByPet(Object.fromEntries(entries));
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load healthcare data"
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <DashboardLayout
       title="Pet Healthcare"
-      subtitle="Your pets' profiles, care needs and veterinary visit history."
+      subtitle="Live pet profiles, vaccinations, and veterinarian-authored medical records from PostgreSQL."
     >
       <div className="workspace-shortcuts">
         <Link className="btn btn-small" to="/owner/pets">
@@ -305,29 +355,63 @@ export function HealthcarePage() {
           Book a vet appointment →
         </Link>
       </div>
-      {pets.length ? (
+      {error && <p className="form-error">{error}</p>}
+      {loading ? (
+        <div className="panel empty-note">Loading healthcare records...</div>
+      ) : pets.length ? (
         <div className="health-pet-list">
-          {pets.map((p) => (
-            <article className="panel health-pet-card" key={p.id}>
-              <img src={p.image} alt={p.name} />
-              <div>
-                <span className="eyebrow">
-                  {p.species} · {p.breed}
-                </span>
-                <h2>{p.name}</h2>
-                <p>
-                  <b>Vaccination:</b> {p.vaccinationStatus}
-                </p>
-                <p>
-                  <b>Allergies:</b> {p.allergies || "None recorded"}
-                </p>
-                <p>
-                  <b>Medical notes:</b>{" "}
-                  {p.medicalNotes || "No conditions recorded"}
-                </p>
-              </div>
-            </article>
-          ))}
+          {pets.map((p) => {
+            const recs = recordsByPet[p.id] || [];
+            return (
+              <article className="panel health-pet-card" key={p.id}>
+                <img src={p.imageUrl || DEFAULT_PET_IMG} alt={p.name} />
+                <div style={{ flex: 1 }}>
+                  <span className="eyebrow">
+                    {p.species} · {p.breed}
+                  </span>
+                  <h2>{p.name}</h2>
+                  <p>
+                    <b>Vaccination:</b> {p.vaccinationStatus}
+                  </p>
+                  <p>
+                    <b>Allergies:</b> {p.allergies || "None recorded"}
+                  </p>
+                  <p>
+                    <b>Medical notes:</b>{" "}
+                    {p.medicalNotes || "No conditions recorded"}
+                  </p>
+                  <div style={{ marginTop: "12px" }}>
+                    <b>Clinical Medical Records ({recs.length})</b>
+                    {recs.length ? (
+                      recs.map((r) => (
+                        <div className="list-row" key={r.id}>
+                          <div>
+                            <b>{r.diagnosis}</b>
+                            <div className="muted">
+                              {r.treatment ? `Treatment: ${r.treatment}` : ""}
+                              {r.prescription
+                                ? ` · Rx: ${r.prescription}`
+                                : ""}
+                              {r.veterinarian?.name
+                                ? ` · By ${r.veterinarian.name}`
+                                : ""}
+                            </div>
+                          </div>
+                          <span className="pill">
+                            {new Date(r.visitDate).toLocaleDateString("en-GB")}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="muted" style={{ marginTop: "4px" }}>
+                        No clinical visit records authored yet.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="panel empty-note">
@@ -345,29 +429,49 @@ export function HealthcarePage() {
 }
 
 export function VetDashboard() {
+  const [appointments, setAppointments] = useState([]);
+  const [patients, setPatients] = useState([]);
+  const [records, setRecords] = useState([]);
+
+  useEffect(() => {
+    Promise.all([
+      appointmentsApi.listVet().catch(() => ({ appointments: [] })),
+      petsApi.listPatients().catch(() => ({ pets: [] })),
+      medicalRecordsApi.listVetRecords().catch(() => ({ records: [] })),
+    ]).then(([aData, pData, rData]) => {
+      setAppointments(aData.appointments || []);
+      setPatients(pData.pets || []);
+      setRecords(rData.records || []);
+    });
+  }, []);
+
+  const openAppts = appointments.filter((a) =>
+    ["PENDING", "CONFIRMED", "RESCHEDULE_PROPOSED"].includes(a.status)
+  );
+
   return (
     <DashboardLayout
       title="Doctor Dashboard"
-      subtitle="Your private veterinary workspace and patient care overview."
+      subtitle="Live veterinary appointments, patient roster, and authored medical records."
     >
       <Stats
         items={[
           {
             Icon: CalendarCheck,
-            value: "8",
-            label: "Today's appointments",
+            value: String(openAppts.length),
+            label: "Active appointments",
             tone: "bg-green",
           },
           {
             Icon: Users,
-            value: "24",
-            label: "Active patients",
+            value: String(patients.length),
+            label: "Registered patients",
             tone: "bg-purple",
           },
           {
             Icon: ClipboardList,
-            value: "5",
-            label: "Records to complete",
+            value: String(records.length),
+            label: "Medical records authored",
             tone: "bg-yellow",
           },
         ]}
@@ -377,33 +481,45 @@ export function VetDashboard() {
           Manage availability &amp; requests →
         </Link>
         <Link className="btn btn-small" to="/veterinarian/patients">
-          Open patient histories →
+          Open patient histories &amp; add records →
         </Link>
       </div>
       <div className="split">
         <Rows
-          title="Today's appointments"
-          items={[
-            [
-              "09:00 AM · Buddy",
-              "Mariam Ahmed · Routine check-up",
-              "Confirmed",
-            ],
-            ["10:30 AM · Milo", "Omar Hassan · Vaccination", "Confirmed"],
-            [
-              "12:00 PM · Luna",
-              "Mariam Ahmed · Dental consultation",
-              "Waiting",
-            ],
-          ]}
+          title="Recent clinic appointments"
+          items={
+            appointments.length
+              ? appointments.slice(0, 6).map((a) => [
+                  `${a.appointmentDate} ${a.timeSlot} · ${a.pet?.name || "Pet"}`,
+                  `${a.owner?.name || "Owner"} · ${a.reason}`,
+                  formatEnumLabel(a.status),
+                ])
+              : [
+                  [
+                    "No appointments yet",
+                    "Owner appointment requests will appear here live",
+                    "Open",
+                  ],
+                ]
+          }
         />
         <Rows
-          title="Recent patient records"
-          items={[
-            ["Buddy Wilson", "Wellness exam · 12 Oct 2026", "Updated"],
-            ["Luna Wilson", "Dental check-up · 03 Sep 2026", "Updated"],
-            ["Milo Brown", "Vaccination · 28 Aug 2026", "Review"],
-          ]}
+          title="Recent medical records"
+          items={
+            records.length
+              ? records.slice(0, 6).map((r) => [
+                  `${r.pet?.name || "Patient"} · ${r.diagnosis}`,
+                  `${r.pet?.owner?.name || "Owner"} · ${new Date(r.visitDate).toLocaleDateString("en-GB")}`,
+                  "Recorded",
+                ])
+              : [
+                  [
+                    "No medical records yet",
+                    "Add clinical notes from Patient Histories",
+                    "Ready",
+                  ],
+                ]
+          }
         />
       </div>
     </DashboardLayout>
@@ -581,7 +697,7 @@ export function ShopDashboard() {
                 </div>
                 <div className="workspace-actions">
                   <span className="pill">{formatEnumLabel(o.status)}</span>
-                  {o.status !== "CANCELLED" && o.status !== "DELIVERED" && (
+                  {(ORDER_NEXT_STATUSES[o.status] || []).length > 0 && (
                     <select
                       className="field compact-select"
                       value={o.status}
@@ -590,11 +706,11 @@ export function ShopDashboard() {
                       <option value={o.status} disabled>
                         Update status...
                       </option>
-                      <option value="PROCESSING">Processing</option>
-                      <option value="READY_TO_SHIP">Ready to ship</option>
-                      <option value="SHIPPED">Shipped</option>
-                      <option value="DELIVERED">Delivered</option>
-                      <option value="CANCELLED">Cancel</option>
+                      {(ORDER_NEXT_STATUSES[o.status] || []).map((nextSt) => (
+                        <option key={nextSt} value={nextSt}>
+                          {formatEnumLabel(nextSt)}
+                        </option>
+                      ))}
                     </select>
                   )}
                 </div>
@@ -630,24 +746,52 @@ export function ShopDashboard() {
 }
 
 export function ProviderDashboard() {
+  const [bookingsData, setBookingsData] = useState({
+    bookings: [],
+    confirmedRevenue: 0,
+  });
+  const [services, setServices] = useState([]);
+
+  useEffect(() => {
+    Promise.all([
+      servicesApi
+        .listProviderBookings()
+        .catch(() => ({ bookings: [], confirmedRevenue: 0 })),
+      servicesApi.listMine().catch(() => ({ services: [] })),
+    ]).then(([bData, sData]) => {
+      setBookingsData(bData);
+      setServices(sData.services || []);
+    });
+  }, []);
+
+  const bookings = bookingsData.bookings || [];
+  const activeBookings = bookings.filter((b) =>
+    ["PENDING", "CONFIRMED", "RESCHEDULE_PROPOSED"].includes(b.status)
+  );
+
   return (
     <DashboardLayout
       title="Service Provider Dashboard"
-      subtitle="Your bookings, services and customer schedule."
+      subtitle="Live customer bookings, listed services, and confirmed EGP revenue."
     >
       <Stats
         items={[
           {
             Icon: CalendarCheck,
-            value: "9",
-            label: "Upcoming bookings",
+            value: String(activeBookings.length),
+            label: "Active bookings",
             tone: "bg-green",
           },
-          { Icon: Users, value: "16", label: "Pet parents", tone: "bg-purple" },
+          {
+            Icon: Users,
+            value: String(services.length),
+            label: "Listed services",
+            tone: "bg-purple",
+          },
           {
             Icon: Wallet,
-            value: "EGP 23,000",
-            label: "Demo earnings",
+            value: `EGP ${Number(bookingsData.confirmedRevenue || 0).toLocaleString("en-EG")}`,
+            label: "Confirmed revenue",
             tone: "bg-yellow",
           },
         ]}
@@ -662,24 +806,34 @@ export function ProviderDashboard() {
       </div>
       <div className="split">
         <Rows
-          title="Today's bookings"
-          items={[
-            ["Grooming · Luna", "Mariam Ahmed · 11:00 AM", "Confirmed"],
-            ["Dog walking · Max", "Sara Mahmoud · 2:00 PM", "Confirmed"],
-            ["Training · Teddy", "Youssef Khaled · 4:30 PM", "Pending"],
-          ]}
+          title="Recent customer bookings"
+          items={
+            bookings.length
+              ? bookings.slice(0, 6).map((b) => [
+                  `${b.service?.name || "Service"}${b.pet?.name ? ` · ${b.pet.name}` : ""}`,
+                  `${b.owner?.name || "Owner"} · ${b.requestedDate}`,
+                  formatEnumLabel(b.status),
+                ])
+              : [
+                  [
+                    "No bookings yet",
+                    "Customer bookings from /services appear here live",
+                    "Ready",
+                  ],
+                ]
+          }
         />
         <Rows
           title="My services"
-          items={[
-            ["Pet grooming", "Bath, brushing and trimming", "Active"],
-            ["Dog walking", "Daily walks and exercise", "Active"],
-            [
-              "Basic obedience training",
-              "Positive reinforcement sessions",
-              "Active",
-            ],
-          ]}
+          items={
+            services.length
+              ? services.slice(0, 6).map((s) => [
+                  s.name,
+                  `${s.category} · EGP ${Number(s.price).toLocaleString("en-EG")}`,
+                  s.isActive ? "Active" : "Hidden",
+                ])
+              : [["No services yet", "Add a service in Manage Services", "Empty"]]
+          }
         />
       </div>
     </DashboardLayout>

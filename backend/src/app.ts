@@ -13,6 +13,8 @@ import cartRoutes from './modules/cart/cart.routes.js';
 import ordersRoutes from './modules/orders/orders.routes.js';
 import paymentsRoutes from './modules/payments/payments.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
+import appointmentsRoutes from './modules/appointments/appointments.routes.js';
+import servicesRoutes from './modules/services/services.routes.js';
 
 import {
   authenticateToken,
@@ -56,6 +58,8 @@ export function createApp() {
   app.use('/api/orders', ordersRoutes);
   app.use('/api/payments', paymentsRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/appointments', appointmentsRoutes);
+  app.use('/api/services', servicesRoutes);
 
   // Protected route: any authenticated user
   app.get('/api/protected', authenticateToken, (req, res) => {

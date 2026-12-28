@@ -4,6 +4,7 @@ import { Router } from 'express';
 import {
   addPet,
   getPets,
+  getPatientsController,
   getPetByIdController,
   updatePetController,
   deletePetController,
@@ -30,6 +31,14 @@ router.get(
   authenticateToken,
   authorizeRoles('PET_OWNER'),
   getPets
+);
+
+// Get all patient pets for Veterinarian / Administrator (before /:id!)
+router.get(
+  '/patients',
+  authenticateToken,
+  authorizeRoles('VETERINARIAN', 'ADMINISTRATOR'),
+  getPatientsController
 );
 
 // Get a specific pet

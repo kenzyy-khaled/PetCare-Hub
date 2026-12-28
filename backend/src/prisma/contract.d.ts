@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7f11d16459ae598061acad6dc10a5a53b4212647c03022eda173f7fb3affaaab'>;
+  StorageHashBase<'ec15bf8149000e3bb65556d456d0bd55330595d16982ba4b855715f2988834d3'>;
 export type ExecutionHash =
-  ExecutionHashBase<'d1a2673b2f9029f249c7bd46ea258d30a7d51bf95975fc6ddfea1d27f921e890'>;
+  ExecutionHashBase<'c8480df8edf0cccbafca882a23415d3cdfee193558f58cbb7827a9635f2487c2'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -328,6 +328,8 @@ type FieldTypeOverrides = {
             | 'ORDER_STATUS'
             | 'PAYMENT_UPDATE'
             | 'INVENTORY_ALERT'
+            | 'APPOINTMENT_UPDATE'
+            | 'SERVICE_BOOKING'
             | 'ADMIN_NOTICE'
             | 'SYSTEM';
           readonly input:
@@ -337,6 +339,8 @@ type FieldTypeOverrides = {
             | 'ORDER_STATUS'
             | 'PAYMENT_UPDATE'
             | 'INVENTORY_ALERT'
+            | 'APPOINTMENT_UPDATE'
+            | 'SERVICE_BOOKING'
             | 'ADMIN_NOTICE'
             | 'SYSTEM';
         };
@@ -375,6 +379,24 @@ type FieldTypeOverrides = {
           readonly input: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
         };
       };
+      readonly ServiceBooking: {
+        readonly status: {
+          readonly output:
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'DECLINED'
+            | 'RESCHEDULE_PROPOSED'
+            | 'CANCELLED'
+            | 'COMPLETED';
+          readonly input:
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'DECLINED'
+            | 'RESCHEDULE_PROPOSED'
+            | 'CANCELLED'
+            | 'COMPLETED';
+        };
+      };
       readonly User: {
         readonly role: {
           readonly output:
@@ -395,6 +417,24 @@ type FieldTypeOverrides = {
         readonly status: {
           readonly output: 'ACTIVE' | 'SUSPENDED';
           readonly input: 'ACTIVE' | 'SUSPENDED';
+        };
+      };
+      readonly VetAppointment: {
+        readonly status: {
+          readonly output:
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'DECLINED'
+            | 'RESCHEDULE_PROPOSED'
+            | 'CANCELLED'
+            | 'COMPLETED';
+          readonly input:
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'DECLINED'
+            | 'RESCHEDULE_PROPOSED'
+            | 'CANCELLED'
+            | 'COMPLETED';
         };
       };
     };
@@ -453,6 +493,8 @@ type ColumnTypeOverrides = {
           | 'ORDER_STATUS'
           | 'PAYMENT_UPDATE'
           | 'INVENTORY_ALERT'
+          | 'APPOINTMENT_UPDATE'
+          | 'SERVICE_BOOKING'
           | 'ADMIN_NOTICE'
           | 'SYSTEM';
         readonly input:
@@ -462,6 +504,8 @@ type ColumnTypeOverrides = {
           | 'ORDER_STATUS'
           | 'PAYMENT_UPDATE'
           | 'INVENTORY_ALERT'
+          | 'APPOINTMENT_UPDATE'
+          | 'SERVICE_BOOKING'
           | 'ADMIN_NOTICE'
           | 'SYSTEM';
       };
@@ -500,6 +544,14 @@ type ColumnTypeOverrides = {
         readonly input: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
       };
     };
+    readonly ServiceBooking: {
+      readonly status: {
+        readonly output:
+          'PENDING' | 'CONFIRMED' | 'DECLINED' | 'RESCHEDULE_PROPOSED' | 'CANCELLED' | 'COMPLETED';
+        readonly input:
+          'PENDING' | 'CONFIRMED' | 'DECLINED' | 'RESCHEDULE_PROPOSED' | 'CANCELLED' | 'COMPLETED';
+      };
+    };
     readonly User: {
       readonly role: {
         readonly output:
@@ -520,6 +572,14 @@ type ColumnTypeOverrides = {
       readonly status: {
         readonly output: 'ACTIVE' | 'SUSPENDED';
         readonly input: 'ACTIVE' | 'SUSPENDED';
+      };
+    };
+    readonly VetAppointment: {
+      readonly status: {
+        readonly output:
+          'PENDING' | 'CONFIRMED' | 'DECLINED' | 'RESCHEDULE_PROPOSED' | 'CANCELLED' | 'COMPLETED';
+        readonly input:
+          'PENDING' | 'CONFIRMED' | 'DECLINED' | 'RESCHEDULE_PROPOSED' | 'CANCELLED' | 'COMPLETED';
       };
     };
   };
@@ -696,9 +756,27 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['Pet']['updatedAt'];
     vaccinationStatus: FieldOutputTypes['public']['Pet']['vaccinationStatus'];
     weight: FieldOutputTypes['public']['Pet']['weight'];
+    appointments: public_VetAppointment[];
     medicalRecords: public_MedicalRecord[];
     owner: public_User;
-    readonly [RelationKeys]?: 'medicalRecords' | 'owner';
+    serviceBookings: public_ServiceBooking[];
+    readonly [RelationKeys]?: 'appointments' | 'medicalRecords' | 'owner' | 'serviceBookings';
+  };
+  export type public_PetService = {
+    cardBg: FieldOutputTypes['public']['PetService']['cardBg'];
+    category: FieldOutputTypes['public']['PetService']['category'];
+    createdAt: FieldOutputTypes['public']['PetService']['createdAt'];
+    description: FieldOutputTypes['public']['PetService']['description'];
+    emoji: FieldOutputTypes['public']['PetService']['emoji'];
+    id: FieldOutputTypes['public']['PetService']['id'];
+    isActive: FieldOutputTypes['public']['PetService']['isActive'];
+    name: FieldOutputTypes['public']['PetService']['name'];
+    price: FieldOutputTypes['public']['PetService']['price'];
+    providerId: FieldOutputTypes['public']['PetService']['providerId'];
+    updatedAt: FieldOutputTypes['public']['PetService']['updatedAt'];
+    bookings: public_ServiceBooking[];
+    provider: public_User;
+    readonly [RelationKeys]?: 'bookings' | 'provider';
   };
   export type public_PetShop = {
     address: FieldOutputTypes['public']['PetShop']['address'];
@@ -734,6 +812,25 @@ export namespace Models {
     shop: public_PetShop;
     readonly [RelationKeys]?: 'cartItems' | 'orderItems' | 'shop';
   };
+  export type public_ServiceBooking = {
+    createdAt: FieldOutputTypes['public']['ServiceBooking']['createdAt'];
+    id: FieldOutputTypes['public']['ServiceBooking']['id'];
+    notes: FieldOutputTypes['public']['ServiceBooking']['notes'];
+    ownerId: FieldOutputTypes['public']['ServiceBooking']['ownerId'];
+    petId: FieldOutputTypes['public']['ServiceBooking']['petId'];
+    priceSnapshot: FieldOutputTypes['public']['ServiceBooking']['priceSnapshot'];
+    proposedDate: FieldOutputTypes['public']['ServiceBooking']['proposedDate'];
+    providerId: FieldOutputTypes['public']['ServiceBooking']['providerId'];
+    requestedDate: FieldOutputTypes['public']['ServiceBooking']['requestedDate'];
+    serviceId: FieldOutputTypes['public']['ServiceBooking']['serviceId'];
+    status: FieldOutputTypes['public']['ServiceBooking']['status'];
+    updatedAt: FieldOutputTypes['public']['ServiceBooking']['updatedAt'];
+    owner: public_User;
+    pet: public_Pet | null;
+    provider: public_User;
+    service: public_PetService;
+    readonly [RelationKeys]?: 'owner' | 'pet' | 'provider' | 'service';
+  };
   export type public_ShoppingCart = {
     createdAt: FieldOutputTypes['public']['ShoppingCart']['createdAt'];
     id: FieldOutputTypes['public']['ShoppingCart']['id'];
@@ -759,10 +856,16 @@ export namespace Models {
     medicalRecordsAsVeterinarian: public_MedicalRecord[];
     notifications: public_Notification[];
     orders: public_Order[];
+    ownerAppointments: public_VetAppointment[];
+    ownerServiceBookings: public_ServiceBooking[];
     payments: public_Payment[];
     petShops: public_PetShop[];
     pets: public_Pet[];
+    providedServices: public_PetService[];
+    providerServiceBookings: public_ServiceBooking[];
     reviewedAdoptionApplications: public_AdoptionApplication[];
+    vetAppointments: public_VetAppointment[];
+    vetAvailability: public_VetAvailability | null;
     readonly [RelationKeys]?:
       | 'adoptionApplications'
       | 'adoptionListings'
@@ -770,10 +873,45 @@ export namespace Models {
       | 'medicalRecordsAsVeterinarian'
       | 'notifications'
       | 'orders'
+      | 'ownerAppointments'
+      | 'ownerServiceBookings'
       | 'payments'
       | 'petShops'
       | 'pets'
-      | 'reviewedAdoptionApplications';
+      | 'providedServices'
+      | 'providerServiceBookings'
+      | 'reviewedAdoptionApplications'
+      | 'vetAppointments'
+      | 'vetAvailability';
+  };
+  export type public_VetAppointment = {
+    appointmentDate: FieldOutputTypes['public']['VetAppointment']['appointmentDate'];
+    createdAt: FieldOutputTypes['public']['VetAppointment']['createdAt'];
+    id: FieldOutputTypes['public']['VetAppointment']['id'];
+    notes: FieldOutputTypes['public']['VetAppointment']['notes'];
+    ownerId: FieldOutputTypes['public']['VetAppointment']['ownerId'];
+    petId: FieldOutputTypes['public']['VetAppointment']['petId'];
+    proposedDate: FieldOutputTypes['public']['VetAppointment']['proposedDate'];
+    proposedTime: FieldOutputTypes['public']['VetAppointment']['proposedTime'];
+    reason: FieldOutputTypes['public']['VetAppointment']['reason'];
+    status: FieldOutputTypes['public']['VetAppointment']['status'];
+    timeSlot: FieldOutputTypes['public']['VetAppointment']['timeSlot'];
+    updatedAt: FieldOutputTypes['public']['VetAppointment']['updatedAt'];
+    veterinarianId: FieldOutputTypes['public']['VetAppointment']['veterinarianId'];
+    owner: public_User;
+    pet: public_Pet;
+    veterinarian: public_User;
+    readonly [RelationKeys]?: 'owner' | 'pet' | 'veterinarian';
+  };
+  export type public_VetAvailability = {
+    clinicName: FieldOutputTypes['public']['VetAvailability']['clinicName'];
+    createdAt: FieldOutputTypes['public']['VetAvailability']['createdAt'];
+    id: FieldOutputTypes['public']['VetAvailability']['id'];
+    openHours: FieldOutputTypes['public']['VetAvailability']['openHours'];
+    updatedAt: FieldOutputTypes['public']['VetAvailability']['updatedAt'];
+    veterinarianId: FieldOutputTypes['public']['VetAvailability']['veterinarianId'];
+    veterinarian: public_User;
+    readonly [RelationKeys]?: 'veterinarian';
   };
 }
 
@@ -788,10 +926,14 @@ export declare const models: {
     OrderItem: Models.public_OrderItem;
     Payment: Models.public_Payment;
     Pet: Models.public_Pet;
+    PetService: Models.public_PetService;
     PetShop: Models.public_PetShop;
     Product: Models.public_Product;
+    ServiceBooking: Models.public_ServiceBooking;
     ShoppingCart: Models.public_ShoppingCart;
     User: Models.public_User;
+    VetAppointment: Models.public_VetAppointment;
+    VetAvailability: Models.public_VetAvailability;
   };
 };
 
@@ -2031,6 +2173,130 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly PetService: {
+              columns: {
+                readonly cardBg: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'bg-green'>;
+                  };
+                  readonly many: false;
+                };
+                readonly category: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Care'>;
+                  };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly description: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly emoji: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', '🐾'>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly isActive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly price: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly providerId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'PetService_isActive_idx_77fe3ba1';
+                  readonly prefix: 'PetService_isActive_idx';
+                  readonly columns: readonly ['isActive'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'PetService_providerId_idx_d1904c54';
+                  readonly prefix: 'PetService_providerId_idx';
+                  readonly columns: readonly ['providerId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PetService';
+                    readonly columns: readonly ['providerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly PetShop: {
               columns: {
                 readonly address: {
@@ -2272,6 +2538,178 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly ServiceBooking: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly notes: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly ownerId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly petId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly priceSnapshot: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly proposedDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly providerId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly requestedDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly serviceId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PENDING'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'ServiceBooking_ownerId_idx_e2d0c1ef';
+                  readonly prefix: 'ServiceBooking_ownerId_idx';
+                  readonly columns: readonly ['ownerId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ServiceBooking_petId_idx_2a5350a7';
+                  readonly prefix: 'ServiceBooking_petId_idx';
+                  readonly columns: readonly ['petId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ServiceBooking_providerId_idx_d1904c54';
+                  readonly prefix: 'ServiceBooking_providerId_idx';
+                  readonly columns: readonly ['providerId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ServiceBooking_serviceId_idx_b5d9acbf';
+                  readonly prefix: 'ServiceBooking_serviceId_idx';
+                  readonly columns: readonly ['serviceId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ServiceBooking_status_idx_e98638ab';
+                  readonly prefix: 'ServiceBooking_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ServiceBooking';
+                    readonly columns: readonly ['ownerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ServiceBooking';
+                    readonly columns: readonly ['petId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Pet';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ServiceBooking';
+                    readonly columns: readonly ['providerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ServiceBooking';
+                    readonly columns: readonly ['serviceId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PetService';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly ShoppingCart: {
               columns: {
                 readonly createdAt: {
@@ -2401,6 +2839,242 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly VetAppointment: {
+              columns: {
+                readonly appointmentDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly notes: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly ownerId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly petId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly proposedDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly proposedTime: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PENDING'>;
+                  };
+                  readonly many: false;
+                };
+                readonly timeSlot: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly veterinarianId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'VetAppointment_ownerId_idx_e2d0c1ef';
+                  readonly prefix: 'VetAppointment_ownerId_idx';
+                  readonly columns: readonly ['ownerId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'VetAppointment_petId_idx_2a5350a7';
+                  readonly prefix: 'VetAppointment_petId_idx';
+                  readonly columns: readonly ['petId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'VetAppointment_status_idx_e98638ab';
+                  readonly prefix: 'VetAppointment_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'VetAppointment_veterinarianId_appointmentDate_idx_1e6c5bf2';
+                  readonly prefix: 'VetAppointment_veterinarianId_appointmentDate_idx';
+                  readonly columns: readonly ['veterinarianId', 'appointmentDate'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'VetAppointment_veterinarianId_idx_fd16cbdb';
+                  readonly prefix: 'VetAppointment_veterinarianId_idx';
+                  readonly columns: readonly ['veterinarianId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'VetAppointment';
+                    readonly columns: readonly ['ownerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'VetAppointment';
+                    readonly columns: readonly ['petId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Pet';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'VetAppointment';
+                    readonly columns: readonly ['veterinarianId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly VetAvailability: {
+              columns: {
+                readonly clinicName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<
+                      'pg/text@1',
+                      'PetCare Hub Veterinary Clinic'
+                    >;
+                  };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly openHours: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly veterinarianId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['veterinarianId'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'VetAvailability';
+                    readonly columns: readonly ['veterinarianId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
           };
           readonly valueSet: {
             readonly AccountStatus: {
@@ -2429,6 +3103,17 @@ type ContractBase = Omit<
                 'REJECTED',
               ];
             };
+            readonly AppointmentStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'PENDING',
+                'CONFIRMED',
+                'DECLINED',
+                'RESCHEDULE_PROPOSED',
+                'CANCELLED',
+                'COMPLETED',
+              ];
+            };
             readonly NotificationType: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -2438,6 +3123,8 @@ type ContractBase = Omit<
                 'ORDER_STATUS',
                 'PAYMENT_UPDATE',
                 'INVENTORY_ALERT',
+                'APPOINTMENT_UPDATE',
+                'SERVICE_BOOKING',
                 'ADMIN_NOTICE',
                 'SYSTEM',
               ];
@@ -2466,6 +3153,17 @@ type ContractBase = Omit<
             readonly PaymentStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly ['PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED'];
+            };
+            readonly ServiceBookingStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'PENDING',
+                'CONFIRMED',
+                'DECLINED',
+                'RESCHEDULE_PROPOSED',
+                'CANCELLED',
+                'COMPLETED',
+              ];
             };
             readonly UserRole: {
               readonly kind: 'valueSet';
@@ -2510,13 +3208,29 @@ type ContractBase = Omit<
     readonly OrderItem: { readonly namespace: 'public' & NamespaceId; readonly model: 'OrderItem' };
     readonly Payment: { readonly namespace: 'public' & NamespaceId; readonly model: 'Payment' };
     readonly Pet: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pet' };
+    readonly PetService: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PetService';
+    };
     readonly PetShop: { readonly namespace: 'public' & NamespaceId; readonly model: 'PetShop' };
     readonly Product: { readonly namespace: 'public' & NamespaceId; readonly model: 'Product' };
+    readonly ServiceBooking: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ServiceBooking';
+    };
     readonly ShoppingCart: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'ShoppingCart';
     };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+    readonly VetAppointment: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'VetAppointment';
+    };
+    readonly VetAvailability: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'VetAvailability';
+    };
   };
   readonly domain: {
     readonly namespaces: {
@@ -3457,6 +4171,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly appointments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'VetAppointment';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['petId'];
+                };
+              };
               readonly medicalRecords: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3475,6 +4200,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['ownerId'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly serviceBookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ServiceBooking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['petId'];
                 };
               };
             };
@@ -3498,6 +4234,105 @@ type ContractBase = Omit<
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly vaccinationStatus: { readonly column: 'vaccinationStatus' };
                 readonly weight: { readonly column: 'weight' };
+              };
+            };
+          };
+          readonly PetService: {
+            readonly fields: {
+              readonly cardBg: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly category: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly description: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly emoji: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly isActive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly price: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+              };
+              readonly providerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly bookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ServiceBooking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['serviceId'];
+                };
+              };
+              readonly provider: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['providerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'PetService';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly cardBg: { readonly column: 'cardBg' };
+                readonly category: { readonly column: 'category' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly description: { readonly column: 'description' };
+                readonly emoji: { readonly column: 'emoji' };
+                readonly id: { readonly column: 'id' };
+                readonly isActive: { readonly column: 'isActive' };
+                readonly name: { readonly column: 'name' };
+                readonly price: { readonly column: 'price' };
+                readonly providerId: { readonly column: 'providerId' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -3714,6 +4549,129 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly ServiceBooking: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly notes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly ownerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly petId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly priceSnapshot: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+              };
+              readonly proposedDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly providerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly requestedDate: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly serviceId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly owner: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['ownerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly pet: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pet' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['petId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly provider: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['providerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly service: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PetService';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['serviceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ServiceBooking';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly notes: { readonly column: 'notes' };
+                readonly ownerId: { readonly column: 'ownerId' };
+                readonly petId: { readonly column: 'petId' };
+                readonly priceSnapshot: { readonly column: 'priceSnapshot' };
+                readonly proposedDate: { readonly column: 'proposedDate' };
+                readonly providerId: { readonly column: 'providerId' };
+                readonly requestedDate: { readonly column: 'requestedDate' };
+                readonly serviceId: { readonly column: 'serviceId' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
           readonly ShoppingCart: {
             readonly fields: {
               readonly createdAt: {
@@ -3889,6 +4847,28 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['customerId'];
                 };
               };
+              readonly ownerAppointments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'VetAppointment';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['ownerId'];
+                };
+              };
+              readonly ownerServiceBookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ServiceBooking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['ownerId'];
+                };
+              };
               readonly payments: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3919,6 +4899,28 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['ownerId'];
                 };
               };
+              readonly providedServices: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PetService';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['providerId'];
+                };
+              };
+              readonly providerServiceBookings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ServiceBooking';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['providerId'];
+                };
+              };
               readonly reviewedAdoptionApplications: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3928,6 +4930,29 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['reviewedById'];
+                };
+              };
+              readonly vetAppointments: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'VetAppointment';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['veterinarianId'];
+                };
+              };
+              readonly vetAvailability: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'VetAvailability';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['veterinarianId'];
                 };
               };
             };
@@ -3944,6 +4969,177 @@ type ContractBase = Omit<
                 readonly role: { readonly column: 'role' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly VetAppointment: {
+            readonly fields: {
+              readonly appointmentDate: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly notes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly ownerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly petId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly proposedDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly proposedTime: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reason: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly timeSlot: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly veterinarianId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly owner: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['ownerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly pet: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pet' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['petId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly veterinarian: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['veterinarianId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'VetAppointment';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly appointmentDate: { readonly column: 'appointmentDate' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly notes: { readonly column: 'notes' };
+                readonly ownerId: { readonly column: 'ownerId' };
+                readonly petId: { readonly column: 'petId' };
+                readonly proposedDate: { readonly column: 'proposedDate' };
+                readonly proposedTime: { readonly column: 'proposedTime' };
+                readonly reason: { readonly column: 'reason' };
+                readonly status: { readonly column: 'status' };
+                readonly timeSlot: { readonly column: 'timeSlot' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly veterinarianId: { readonly column: 'veterinarianId' };
+              };
+            };
+          };
+          readonly VetAvailability: {
+            readonly fields: {
+              readonly clinicName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly openHours: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly veterinarianId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly veterinarian: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['veterinarianId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'VetAvailability';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly clinicName: { readonly column: 'clinicName' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly openHours: { readonly column: 'openHours' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly veterinarianId: { readonly column: 'veterinarianId' };
               };
             };
           };
@@ -3978,6 +5174,17 @@ type ContractBase = Omit<
               { readonly name: 'REJECTED'; readonly value: 'REJECTED' },
             ];
           };
+          readonly AppointmentStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PENDING'; readonly value: 'PENDING' },
+              { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+              { readonly name: 'DECLINED'; readonly value: 'DECLINED' },
+              { readonly name: 'RESCHEDULE_PROPOSED'; readonly value: 'RESCHEDULE_PROPOSED' },
+              { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+              { readonly name: 'COMPLETED'; readonly value: 'COMPLETED' },
+            ];
+          };
           readonly NotificationType: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -3987,6 +5194,8 @@ type ContractBase = Omit<
               { readonly name: 'ORDER_STATUS'; readonly value: 'ORDER_STATUS' },
               { readonly name: 'PAYMENT_UPDATE'; readonly value: 'PAYMENT_UPDATE' },
               { readonly name: 'INVENTORY_ALERT'; readonly value: 'INVENTORY_ALERT' },
+              { readonly name: 'APPOINTMENT_UPDATE'; readonly value: 'APPOINTMENT_UPDATE' },
+              { readonly name: 'SERVICE_BOOKING'; readonly value: 'SERVICE_BOOKING' },
               { readonly name: 'ADMIN_NOTICE'; readonly value: 'ADMIN_NOTICE' },
               { readonly name: 'SYSTEM'; readonly value: 'SYSTEM' },
             ];
@@ -4019,6 +5228,17 @@ type ContractBase = Omit<
               { readonly name: 'SUCCEEDED'; readonly value: 'SUCCEEDED' },
               { readonly name: 'FAILED'; readonly value: 'FAILED' },
               { readonly name: 'REFUNDED'; readonly value: 'REFUNDED' },
+            ];
+          };
+          readonly ServiceBookingStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PENDING'; readonly value: 'PENDING' },
+              { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+              { readonly name: 'DECLINED'; readonly value: 'DECLINED' },
+              { readonly name: 'RESCHEDULE_PROPOSED'; readonly value: 'RESCHEDULE_PROPOSED' },
+              { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+              { readonly name: 'COMPLETED'; readonly value: 'COMPLETED' },
             ];
           };
           readonly UserRole: {
@@ -4054,6 +5274,14 @@ type ContractBase = Omit<
             { readonly name: 'PENDING_MODERATION'; readonly value: 'PENDING_MODERATION' },
             { readonly name: 'REJECTED'; readonly value: 'REJECTED' },
           ];
+          readonly AppointmentStatus: readonly [
+            { readonly name: 'PENDING'; readonly value: 'PENDING' },
+            { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+            { readonly name: 'DECLINED'; readonly value: 'DECLINED' },
+            { readonly name: 'RESCHEDULE_PROPOSED'; readonly value: 'RESCHEDULE_PROPOSED' },
+            { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+            { readonly name: 'COMPLETED'; readonly value: 'COMPLETED' },
+          ];
           readonly NotificationType: readonly [
             { readonly name: 'ADOPTION_APPLICATION'; readonly value: 'ADOPTION_APPLICATION' },
             { readonly name: 'ADOPTION_STATUS'; readonly value: 'ADOPTION_STATUS' },
@@ -4061,6 +5289,8 @@ type ContractBase = Omit<
             { readonly name: 'ORDER_STATUS'; readonly value: 'ORDER_STATUS' },
             { readonly name: 'PAYMENT_UPDATE'; readonly value: 'PAYMENT_UPDATE' },
             { readonly name: 'INVENTORY_ALERT'; readonly value: 'INVENTORY_ALERT' },
+            { readonly name: 'APPOINTMENT_UPDATE'; readonly value: 'APPOINTMENT_UPDATE' },
+            { readonly name: 'SERVICE_BOOKING'; readonly value: 'SERVICE_BOOKING' },
             { readonly name: 'ADMIN_NOTICE'; readonly value: 'ADMIN_NOTICE' },
             { readonly name: 'SYSTEM'; readonly value: 'SYSTEM' },
           ];
@@ -4084,6 +5314,14 @@ type ContractBase = Omit<
             { readonly name: 'SUCCEEDED'; readonly value: 'SUCCEEDED' },
             { readonly name: 'FAILED'; readonly value: 'FAILED' },
             { readonly name: 'REFUNDED'; readonly value: 'REFUNDED' },
+          ];
+          readonly ServiceBookingStatus: readonly [
+            { readonly name: 'PENDING'; readonly value: 'PENDING' },
+            { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+            { readonly name: 'DECLINED'; readonly value: 'DECLINED' },
+            { readonly name: 'RESCHEDULE_PROPOSED'; readonly value: 'RESCHEDULE_PROPOSED' },
+            { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+            { readonly name: 'COMPLETED'; readonly value: 'COMPLETED' },
           ];
           readonly UserRole: readonly [
             { readonly name: 'PET_OWNER'; readonly value: 'PET_OWNER' },
@@ -4361,6 +5599,35 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
+            readonly entry: 'PetService';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'PetService';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
             readonly entry: 'PetShop';
             readonly field: 'createdAt';
             readonly namespace: 'public';
@@ -4419,6 +5686,35 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
+            readonly entry: 'ServiceBooking';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'ServiceBooking';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
             readonly entry: 'ShoppingCart';
             readonly field: 'createdAt';
             readonly namespace: 'public';
@@ -4466,6 +5762,64 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'User';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'VetAppointment';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'VetAppointment';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'VetAvailability';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'VetAvailability';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

@@ -68,8 +68,28 @@ enum NotificationType {
   ORDER_STATUS
   PAYMENT_UPDATE
   INVENTORY_ALERT
+  APPOINTMENT_UPDATE
+  SERVICE_BOOKING
   ADMIN_NOTICE
   SYSTEM
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  RESCHEDULE_PROPOSED
+  CANCELLED
+  COMPLETED
+}
+
+enum ServiceBookingStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  RESCHEDULE_PROPOSED
+  CANCELLED
+  COMPLETED
 }
 
 model User {
@@ -83,6 +103,12 @@ model User {
 
   pets                         Pet[]
   medicalRecordsAsVeterinarian MedicalRecord[]       @relation("MedicalRecordVeterinarian")
+  vetAvailability              VetAvailability?      @relation("VetAvailabilitySlot")
+  ownerAppointments            VetAppointment[]      @relation("OwnerAppointments")
+  vetAppointments              VetAppointment[]      @relation("VetAppointments")
+  providedServices             PetService[]          @relation("ProviderServices")
+  ownerServiceBookings         ServiceBooking[]      @relation("OwnerServiceBookings")
+  providerServiceBookings      ServiceBooking[]      @relation("ProviderServiceBookings")
 
   adoptionListings             AdoptionListing[]     @relation("ShelterListings")
   adoptionApplications         AdoptionApplication[] @relation("ApplicantAdoptionApplications")
@@ -116,6 +142,8 @@ model Pet {
   owner             User            @relation(fields: [ownerId], references: [id])
 
   medicalRecords    MedicalRecord[]
+  appointments      VetAppointment[]
+  serviceBookings   ServiceBooking[]
 
   createdAt         DateTime        @default(now()) @onCreate(now())
   updatedAt         temporal.UpdatedAt
@@ -378,4 +406,99 @@ model Notification {
 
   @@index([userId])
   @@index([userId, isRead])
+}
+
+model VetAvailability {
+  id             Int      @id @default(autoincrement())
+
+  veterinarianId Int      @unique
+  veterinarian   User     @relation("VetAvailabilitySlot", fields: [veterinarianId], references: [id], onDelete: Cascade)
+
+  clinicName     String   @default("PetCare Hub Veterinary Clinic")
+  openHours      String
+
+  createdAt      DateTime @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+}
+
+model VetAppointment {
+  id              Int               @id @default(autoincrement())
+
+  ownerId         Int
+  owner           User              @relation("OwnerAppointments", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  petId           Int
+  pet             Pet               @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  veterinarianId  Int
+  veterinarian    User              @relation("VetAppointments", fields: [veterinarianId], references: [id], onDelete: Cascade)
+
+  appointmentDate String
+  timeSlot        String
+  reason          String
+  notes           String?
+  proposedDate    String?
+  proposedTime    String?
+  status          AppointmentStatus @default(PENDING)
+
+  createdAt       DateTime          @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+
+  @@index([ownerId])
+  @@index([veterinarianId, appointmentDate])
+  @@index([petId])
+  @@index([status])
+}
+
+model PetService {
+  id          Int              @id @default(autoincrement())
+
+  providerId  Int
+  provider    User             @relation("ProviderServices", fields: [providerId], references: [id], onDelete: Cascade)
+
+  name        String
+  category    String           @default("Care")
+  description String
+  price       Decimal(as: string, precision: 10, scale: 2)
+  emoji       String           @default("🐾")
+  cardBg      String           @default("bg-green")
+  isActive    Boolean          @default(true)
+
+  bookings    ServiceBooking[]
+
+  createdAt   DateTime         @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+
+  @@index([providerId])
+  @@index([isActive])
+}
+
+model ServiceBooking {
+  id            Int                  @id @default(autoincrement())
+
+  serviceId     Int
+  service       PetService           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  ownerId       Int
+  owner         User                 @relation("OwnerServiceBookings", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  providerId    Int
+  provider      User                 @relation("ProviderServiceBookings", fields: [providerId], references: [id], onDelete: Cascade)
+
+  petId         Int?
+  pet           Pet?                 @relation(fields: [petId], references: [id], onDelete: SetNull)
+
+  requestedDate String
+  proposedDate  String?
+  notes         String?
+  priceSnapshot Decimal(as: string, precision: 10, scale: 2)
+  status        ServiceBookingStatus @default(PENDING)
+
+  createdAt     DateTime             @default(now()) @onCreate(now())
+  updatedAt     temporal.UpdatedAt
+
+  @@index([ownerId])
+  @@index([providerId])
+  @@index([serviceId])
+  @@index([status])
 }
